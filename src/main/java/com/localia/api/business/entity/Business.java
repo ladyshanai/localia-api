@@ -3,16 +3,18 @@ package com.localia.api.business.entity;
 import com.localia.api.user.entity.User;
 import jakarta.persistence.*;
 
-import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
 
 @Entity
 @Table(
-        name = "businesses",
+        name = "business",
         uniqueConstraints = {
-                @UniqueConstraint(name = "uk_business_slug", columnNames = "slug")
+                @UniqueConstraint(
+                        name = "uk_business_slug",
+                        columnNames = "slug"
+                )
         }
 )
-
 public class Business {
 
     @Id
@@ -23,16 +25,16 @@ public class Business {
     @JoinColumn(name = "owner_id", nullable = false)
     private User owner;
 
-    @Column(nullable = false, length = 120)
+    @Column(nullable = false, length = 150)
     private String name;
 
-    @Column(nullable = false, unique = true, length = 120)
+    @Column(nullable = false, length = 160)
     private String slug;
 
-    @Column(length = 1000)
+    @Column(columnDefinition = "TEXT")
     private String description;
 
-    @Column(name = "business_type", nullable = false, length = 100)
+    @Column(name = "business_type", length = 100)
     private String businessType;
 
     @Column(length = 30)
@@ -41,29 +43,54 @@ public class Business {
     @Column(length = 30)
     private String whatsapp;
 
-    @Column(length = 250)
+    @Column(length = 300)
     private String address;
 
-    @Column(name = "logo_url", length = 500)
+    @Column(name = "logo_url", length = 1000)
     private String logoUrl;
 
-    @Column(name = "cover_image_url", length = 500)
+    @Column(name = "cover_image_url", length = 1000)
     private String coverImageUrl;
 
-    @Column(name = "primary_color", length = 7)
+    @Column(name = "primary_color", length = 20)
     private String primaryColor;
 
-    @Column(name = "secondary_color", length = 7)
+    @Column(name = "secondary_color", length = 20)
     private String secondaryColor;
 
     @Column(nullable = false)
-    private boolean published;
-
-    @Column(nullable = false, updatable = false)
-    private LocalDateTime createdAt;
+    private boolean published = false;
 
     @Column(nullable = false)
-    private LocalDateTime updatedAt;
+    private boolean active = true;
+
+    @Column(name = "published_at")
+    private OffsetDateTime publishedAt;
+
+    @Column(
+            name = "created_at",
+            nullable = false,
+            updatable = false
+    )
+    private OffsetDateTime createdAt;
+
+    @Column(
+            name = "updated_at",
+            nullable = false
+    )
+    private OffsetDateTime updatedAt;
+
+    @PrePersist
+    public void prePersist() {
+        OffsetDateTime now = OffsetDateTime.now();
+        createdAt = now;
+        updatedAt = now;
+    }
+
+    @PreUpdate
+    public void preUpdate() {
+        updatedAt = OffsetDateTime.now();
+    }
 
     public Long getId() {
         return id;
@@ -177,19 +204,35 @@ public class Business {
         this.published = published;
     }
 
-    public LocalDateTime getCreatedAt() {
+    public boolean isActive() {
+        return active;
+    }
+
+    public void setActive(boolean active) {
+        this.active = active;
+    }
+
+    public OffsetDateTime getPublishedAt() {
+        return publishedAt;
+    }
+
+    public void setPublishedAt(OffsetDateTime publishedAt) {
+        this.publishedAt = publishedAt;
+    }
+
+    public OffsetDateTime getCreatedAt() {
         return createdAt;
     }
 
-    public void setCreatedAt(LocalDateTime createdAt) {
+    public void setCreatedAt(OffsetDateTime createdAt) {
         this.createdAt = createdAt;
     }
 
-    public LocalDateTime getUpdatedAt() {
+    public OffsetDateTime getUpdatedAt() {
         return updatedAt;
     }
 
-    public void setUpdatedAt(LocalDateTime updatedAt) {
+    public void setUpdatedAt(OffsetDateTime updatedAt) {
         this.updatedAt = updatedAt;
     }
 }

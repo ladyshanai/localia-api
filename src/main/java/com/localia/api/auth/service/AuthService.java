@@ -1,7 +1,8 @@
 package com.localia.api.auth.service;
 
 import com.localia.api.auth.dto.AuthResponse;
-import com.localia.api.auth.google.GoogleTokenService;
+import com.localia.api.auth.exception.UserDisabledException;
+import com.localia.api.auth.google.GoogleTokenVerifierService;
 import com.localia.api.auth.google.GoogleUserInfo;
 import com.localia.api.auth.jwt.JwtService;
 import com.localia.api.user.dto.UserResponse;
@@ -10,34 +11,36 @@ import com.localia.api.user.repository.UserRepository;
 import jakarta.transaction.Transactional;
 import org.springframework.stereotype.Service;
 
+import java.util.Locale;
+
 @Service
 public class AuthService {
 
-    private final GoogleTokenService googleTokenService;
+    private final GoogleTokenVerifierService googleTokenVerifierService;
     private final UserRepository userRepository;
     private final JwtService jwtService;
 
     public AuthService(
-            GoogleTokenService googleTokenService,
+            GoogleTokenVerifierService googleTokenVerifierService,
             UserRepository userRepository,
             JwtService jwtService
     ) {
-        this.googleTokenService = googleTokenService;
+        this.googleTokenVerifierService = googleTokenVerifierService;
         this.userRepository = userRepository;
         this.jwtService = jwtService;
     }
 
     @Transactional
     public AuthResponse loginWithGoogle(String credential) {
-        GoogleUserInfo googleUser = googleTokenService.verify(credential);
+        GoogleUserInfo googleUser = googleTokenVerifierService.verify(credential);
 
         User user = userRepository
-                .findByGoogleSubject(googleUser.subject())
+                .findByGoogleSub(googleUser.subject())
                 .map(existingUser -> updateUser(existingUser, googleUser))
                 .orElseGet(() -> createUser(googleUser));
 
         if (!user.isActive()) {
-            throw new IllegalStateException("The user account is disabled");
+            throw new UserDisabledException();
         }
 
         String token = jwtService.generateToken(user);
@@ -54,10 +57,18 @@ public class AuthService {
     }
 
     private User createUser(GoogleUserInfo googleUser) {
+        String email = googleUser.email().toLowerCase(Locale.ROOT);
+
+        if (userRepository.findByEmailIgnoreCase(email).isPresent()) {
+            throw new IllegalStateException(
+                    "A user with this email already exists"
+            );
+        }
+
         User user = new User();
-        user.setGoogleSubject(googleUser.subject());
+        user.setGoogleSub(googleUser.subject());
         user.setName(resolveName(googleUser));
-        user.setEmail(googleUser.email().toLowerCase());
+        user.setEmail(email);
         user.setPictureUrl(googleUser.pictureUrl());
         user.setActive(true);
 
@@ -66,10 +77,10 @@ public class AuthService {
 
     private User updateUser(User user, GoogleUserInfo googleUser) {
         user.setName(resolveName(googleUser));
-        user.setEmail(googleUser.email().toLowerCase());
+        user.setEmail(googleUser.email().toLowerCase(Locale.ROOT));
         user.setPictureUrl(googleUser.pictureUrl());
 
-        return userRepository.save(user);
+        return user;
     }
 
     private String resolveName(GoogleUserInfo googleUser) {

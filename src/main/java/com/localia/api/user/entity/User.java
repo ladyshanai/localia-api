@@ -2,18 +2,18 @@ package com.localia.api.user.entity;
 
 import jakarta.persistence.*;
 
-import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
 
 @Entity
 @Table(
-        name = "users",
+        name = "app_user",
         uniqueConstraints = {
                 @UniqueConstraint(
-                        name = "uk_user_google_subject",
-                        columnNames = "google_subject"
+                        name = "uk_app_user_google_sub",
+                        columnNames = "google_sub"
                 ),
                 @UniqueConstraint(
-                        name = "uk_user_email",
+                        name = "uk_app_user_email",
                         columnNames = "email"
                 )
         }
@@ -24,53 +24,74 @@ public class User {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(name = "google_subject", nullable = false, unique = true)
-    private String googleSubject;
+    @Column(
+            name = "google_sub",
+            nullable = false,
+            length = 255
+    )
+    private String googleSub;
 
-    @Column(nullable = false, length = 100)
-    private String name;
-
-    @Column(nullable = false, unique = true, length = 150)
+    @Column(
+            name = "email",
+            nullable = false,
+            length = 320
+    )
     private String email;
 
-    @Column(name = "picture_url", length = 1000)
+    @Column(
+            name = "name",
+            nullable = false,
+            length = 150
+    )
+    private String name;
+
+    @Column(
+            name = "picture_url",
+            length = 1000
+    )
     private String pictureUrl;
 
-    @Column(nullable = false)
+    @Column(
+            name = "active",
+            nullable = false
+    )
     private boolean active = true;
 
-    @Column(nullable = false, updatable = false)
-    private LocalDateTime createdAt;
+    @Column(
+            name = "created_at",
+            nullable = false,
+            updatable = false
+    )
+    private OffsetDateTime createdAt;
 
-    @Column(nullable = false)
-    private LocalDateTime updatedAt;
+    @Column(
+            name = "updated_at",
+            nullable = false
+    )
+    private OffsetDateTime updatedAt;
 
     @PrePersist
     public void prePersist() {
-        LocalDateTime now = LocalDateTime.now();
+        OffsetDateTime now = OffsetDateTime.now();
         createdAt = now;
         updatedAt = now;
     }
 
     @PreUpdate
     public void preUpdate() {
-        updatedAt = LocalDateTime.now();
+        updatedAt = OffsetDateTime.now();
     }
 
     public Long getId() {
         return id;
     }
 
-    public void setId(Long id) {
-        this.id = id;
+    public String getGoogleSub() {
+        return googleSub;
     }
 
-    public String getName() {
-        return name;
-    }
-
-    public void setName(String name) {
-        this.name = name;
+    public void setGoogleSub(String googleSub) {
+        this.googleSub = googleSub;
     }
 
     public String getEmail() {
@@ -81,20 +102,20 @@ public class User {
         this.email = email;
     }
 
+    public String getName() {
+        return name;
+    }
+
+    public void setName(String name) {
+        this.name = name;
+    }
+
     public String getPictureUrl() {
         return pictureUrl;
     }
 
     public void setPictureUrl(String pictureUrl) {
         this.pictureUrl = pictureUrl;
-    }
-
-    public String getGoogleSubject() {
-        return googleSubject;
-    }
-
-    public void setGoogleSubject(String googleSubject) {
-        this.googleSubject = googleSubject;
     }
 
     public boolean isActive() {
@@ -105,19 +126,19 @@ public class User {
         this.active = active;
     }
 
-    public LocalDateTime getCreatedAt() {
+    public OffsetDateTime getCreatedAt() {
         return createdAt;
     }
 
-    public void setCreatedAt(LocalDateTime createdAt) {
+    public void setCreatedAt(OffsetDateTime createdAt) {
         this.createdAt = createdAt;
     }
 
-    public LocalDateTime getUpdatedAt() {
+    public OffsetDateTime getUpdatedAt() {
         return updatedAt;
     }
 
-    public void setUpdatedAt(LocalDateTime updatedAt) {
+    public void setUpdatedAt(OffsetDateTime updatedAt) {
         this.updatedAt = updatedAt;
     }
 }

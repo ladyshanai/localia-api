@@ -1,4 +1,4 @@
-package com.localia.api.common.exception;
+package com.localia.api.auth.exception;
 
 
 public class InvalidGoogleTokenException extends RuntimeException {

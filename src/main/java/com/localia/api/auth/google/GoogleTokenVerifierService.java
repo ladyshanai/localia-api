@@ -2,18 +2,18 @@ package com.localia.api.auth.google;
 
 import com.google.api.client.googleapis.auth.oauth2.GoogleIdToken;
 import com.google.api.client.googleapis.auth.oauth2.GoogleIdTokenVerifier;
-import com.localia.api.common.exception.InvalidGoogleTokenException;
+import com.localia.api.auth.exception.InvalidGoogleTokenException;
 import org.springframework.stereotype.Service;
 import java.security.GeneralSecurityException;
 
 import java.io.IOException;
 
 @Service
-public class GoogleTokenService {
+public class GoogleTokenVerifierService {
 
     private final GoogleIdTokenVerifier verifier;
 
-    public GoogleTokenService(GoogleIdTokenVerifier verifier) {
+    public GoogleTokenVerifierService(GoogleIdTokenVerifier verifier) {
         this.verifier = verifier;
     }
 

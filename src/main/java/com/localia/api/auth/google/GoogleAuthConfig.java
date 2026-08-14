@@ -8,6 +8,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 import java.util.Collections;
+import java.util.List;
 
 @Configuration
 public class GoogleAuthConfig {
@@ -20,7 +21,7 @@ public class GoogleAuthConfig {
                 new NetHttpTransport(),
                 GsonFactory.getDefaultInstance()
         )
-                .setAudience(Collections.singletonList(clientId))
+                .setAudience(List.of(clientId))
                 .build();
     }
 }

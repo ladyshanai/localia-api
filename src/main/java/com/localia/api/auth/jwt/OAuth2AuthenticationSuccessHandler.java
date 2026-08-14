@@ -41,7 +41,7 @@ public class OAuth2AuthenticationSuccessHandler
         String subject = oauth2User.getAttribute("sub");
 
         User user = userRepository
-                .findByGoogleSubject(subject)
+                .findByGoogleSub(subject)
                 .orElseThrow(() ->
                         new IllegalStateException(
                                 "No se encontró el usuario autenticado"
