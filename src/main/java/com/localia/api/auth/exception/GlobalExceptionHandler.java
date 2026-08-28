@@ -1,5 +1,6 @@
 package com.localia.api.auth.exception;
 
+import com.localia.api.business.exception.BusinessNotFoundException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -16,6 +17,15 @@ public class GlobalExceptionHandler {
     ) {
         return ResponseEntity
                 .status(HttpStatus.FORBIDDEN)
+                .body(Map.of("message", exception.getMessage()));
+    }
+
+    @ExceptionHandler(BusinessNotFoundException.class)
+    public ResponseEntity<Map<String, String>> handleBusinessNotFoundException(
+            BusinessNotFoundException exception
+    ) {
+        return ResponseEntity
+                .status(HttpStatus.NOT_FOUND)
                 .body(Map.of("message", exception.getMessage()));
     }
 }

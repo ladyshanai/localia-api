@@ -7,7 +7,7 @@ import jakarta.validation.constraints.Size;
 public record CreateBusinessRequest(
 
         @NotBlank
-        @Size(max = 120)
+        @Size(max = 150)
         String name,
 
         @Size(max = 1000)
@@ -23,7 +23,7 @@ public record CreateBusinessRequest(
         @Size(max = 30)
         String whatsapp,
 
-        @Size(max = 250)
+        @Size(max = 300)
         String address,
 
         @Pattern(
