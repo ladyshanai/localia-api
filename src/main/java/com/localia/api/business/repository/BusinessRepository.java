@@ -13,4 +13,6 @@ public interface BusinessRepository extends JpaRepository<Business, Long> {
     Optional<Business> findByIdAndOwnerId(Long id, Long ownerId);
 
     Optional<Business> findBySlug(String slug);
+
+    Optional<Business> findBySlugAndActiveTrueAndPublishedTrue(String slug);
 }

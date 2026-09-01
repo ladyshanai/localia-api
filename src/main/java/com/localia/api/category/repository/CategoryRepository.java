@@ -10,6 +10,8 @@ public interface CategoryRepository extends JpaRepository<Category, Long> {
 
     List<Category> findAllByCatalogIdOrderByDisplayOrderAsc(Long catalogId);
 
+    List<Category> findAllByCatalogIdAndActiveTrueOrderByDisplayOrderAsc(Long catalogId);
+
     Optional<Category> findByIdAndCatalogId(Long categoryId, Long catalogId);
 
     Optional<Category> findTopByCatalogIdOrderByDisplayOrderDesc(Long catalogId);

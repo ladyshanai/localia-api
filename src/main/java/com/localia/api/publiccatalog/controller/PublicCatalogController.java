@@ -1,0 +1,30 @@
+package com.localia.api.publiccatalog.controller;
+
+import com.localia.api.publiccatalog.dto.PublicCatalogResponse;
+import com.localia.api.publiccatalog.service.PublicCatalogService;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+@RequestMapping("/api/public/businesses/{businessSlug}/catalogs")
+public class PublicCatalogController {
+
+    private final PublicCatalogService publicCatalogService;
+
+    public PublicCatalogController(PublicCatalogService publicCatalogService) {
+        this.publicCatalogService = publicCatalogService;
+    }
+
+    @GetMapping("/{catalogId}")
+    public ResponseEntity<PublicCatalogResponse> getPublicCatalog(
+            @PathVariable String businessSlug,
+            @PathVariable Long catalogId
+    ) {
+        return ResponseEntity.ok(
+                publicCatalogService.getPublicCatalog(businessSlug, catalogId)
+        );
+    }
+}

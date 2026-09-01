@@ -12,5 +12,7 @@ public interface CatalogRepository extends JpaRepository<Catalog, Long> {
 
     Optional<Catalog> findByIdAndBusinessId(Long catalogId, Long businessId);
 
+    Optional<Catalog> findByIdAndBusinessIdAndActiveTrue(Long catalogId, Long businessId);
+
     Optional<Catalog> findTopByBusinessIdOrderByDisplayOrderDesc(Long businessId);
 }

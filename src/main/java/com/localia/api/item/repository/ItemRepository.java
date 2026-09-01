@@ -10,6 +10,8 @@ public interface ItemRepository extends JpaRepository<Item, Long> {
 
     List<Item> findAllByCategoryIdAndActiveTrueOrderByDisplayOrderAsc(Long categoryId);
 
+    List<Item> findAllByCategoryCatalogIdAndActiveTrueOrderByCategoryDisplayOrderAscDisplayOrderAsc(Long catalogId);
+
     Optional<Item> findByIdAndCategoryId(Long itemId, Long categoryId);
 
     Optional<Item> findTopByCategoryIdOrderByDisplayOrderDesc(Long categoryId);
