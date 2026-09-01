@@ -8,6 +8,7 @@ import com.localia.api.category.entity.Category;
 import com.localia.api.category.repository.CategoryRepository;
 import com.localia.api.item.entity.Item;
 import com.localia.api.item.repository.ItemRepository;
+import com.localia.api.publiccatalog.dto.PublicBusinessPageResponse;
 import com.localia.api.publiccatalog.dto.PublicCatalogResponse;
 import com.localia.api.publiccatalog.dto.PublicCategoryResponse;
 import com.localia.api.publiccatalog.dto.PublicItemResponse;
@@ -61,7 +62,6 @@ public class PublicCatalogService {
         List<Item> items = itemRepository
                 .findAllByCategoryCatalogIdAndActiveTrueOrderByCategoryDisplayOrderAscDisplayOrderAsc(catalogId);
 
-        // Agrupar items por categoryId preservando el orden ya provisto por el repository
         Map<Long, List<PublicItemResponse>> itemsByCategory = new HashMap<>();
         for (Item item : items) {
             Long categoryId = item.getCategory().getId();
@@ -86,6 +86,23 @@ public class PublicCatalogService {
                 mapper.toPublicBusinessResponse(business),
                 mapper.toPublicCatalogInfoResponse(catalog),
                 categoryResponses
+        );
+    }
+
+    @Transactional(readOnly = true)
+    public PublicBusinessPageResponse getPublicBusiness(String businessSlug) {
+        Business business = businessRepository
+                .findBySlugAndActiveTrueAndPublishedTrue(businessSlug)
+                .orElseThrow(PublicCatalogNotFoundException::new);
+
+        List<Catalog> catalogs = catalogRepository
+                .findAllByBusinessIdAndActiveTrueOrderByDisplayOrderAsc(business.getId());
+
+        return new PublicBusinessPageResponse(
+                mapper.toPublicBusinessResponse(business),
+                catalogs.stream()
+                        .map(mapper::toPublicBusinessCatalogResponse)
+                        .toList()
         );
     }
 }
