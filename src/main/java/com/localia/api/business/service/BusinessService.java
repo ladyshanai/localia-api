@@ -4,9 +4,13 @@ import com.localia.api.business.dto.BusinessResponse;
 import com.localia.api.business.dto.CreateBusinessRequest;
 import com.localia.api.business.dto.UpdateBusinessRequest;
 import com.localia.api.business.entity.Business;
+import com.localia.api.business.exception.BusinessPublicationException;
 import com.localia.api.business.exception.BusinessNotFoundException;
 import com.localia.api.business.mapper.BusinessMapper;
 import com.localia.api.business.repository.BusinessRepository;
+import com.localia.api.catalog.repository.CatalogRepository;
+import com.localia.api.category.repository.CategoryRepository;
+import com.localia.api.item.repository.ItemRepository;
 import com.localia.api.user.entity.User;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -22,13 +26,22 @@ public class BusinessService {
 
     private final BusinessRepository businessRepository;
     private final BusinessMapper businessMapper;
+    private final CatalogRepository catalogRepository;
+    private final CategoryRepository categoryRepository;
+    private final ItemRepository itemRepository;
 
     public BusinessService(
             BusinessRepository businessRepository,
-            BusinessMapper businessMapper
+            BusinessMapper businessMapper,
+            CatalogRepository catalogRepository,
+            CategoryRepository categoryRepository,
+            ItemRepository itemRepository
     ) {
         this.businessRepository = businessRepository;
         this.businessMapper = businessMapper;
+        this.catalogRepository = catalogRepository;
+        this.categoryRepository = categoryRepository;
+        this.itemRepository = itemRepository;
     }
 
     @Transactional
@@ -97,14 +110,52 @@ public class BusinessService {
             business.setSecondaryColor(request.secondaryColor());
         }
 
-        if (request.published() != null) {
-            business.setPublished(request.published());
-            if (request.published() && business.getPublishedAt() == null) {
-                business.setPublishedAt(OffsetDateTime.now());
-            }
-            if (!request.published()) {
-                business.setPublishedAt(null);
-            }
+        return businessMapper.toResponse(business);
+    }
+
+    @Transactional
+    public BusinessResponse updatePublication(
+            Long businessId,
+            boolean published,
+            User authenticatedUser
+    ) {
+        Business business = findOwnedBusinessOrThrow(authenticatedUser.getId(), businessId);
+
+        if (!published) {
+            business.setPublished(false);
+            business.setPublishedAt(null);
+            return businessMapper.toResponse(business);
+        }
+
+        if (!business.isActive()) {
+            throw new BusinessPublicationException(
+                    "El negocio debe estar activo para publicarse."
+            );
+        }
+
+        if (!catalogRepository.existsByBusinessIdAndActiveTrue(businessId)) {
+            throw new BusinessPublicationException(
+                    "Creá al menos un catálogo activo antes de publicar."
+            );
+        }
+
+        if (!categoryRepository.existsByCatalogBusinessIdAndCatalogActiveTrueAndActiveTrue(businessId)) {
+            throw new BusinessPublicationException(
+                    "Creá al menos una categoría activa antes de publicar."
+            );
+        }
+
+        if (!itemRepository.existsByCategoryCatalogBusinessIdAndCategoryCatalogActiveTrueAndCategoryActiveTrueAndActiveTrue(
+                businessId
+        )) {
+            throw new BusinessPublicationException(
+                    "Creá al menos un producto o servicio activo antes de publicar."
+            );
+        }
+
+        if (!business.isPublished()) {
+            business.setPublished(true);
+            business.setPublishedAt(OffsetDateTime.now());
         }
 
         return businessMapper.toResponse(business);

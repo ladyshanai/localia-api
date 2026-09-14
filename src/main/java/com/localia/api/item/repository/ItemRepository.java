@@ -15,4 +15,8 @@ public interface ItemRepository extends JpaRepository<Item, Long> {
     Optional<Item> findByIdAndCategoryId(Long itemId, Long categoryId);
 
     Optional<Item> findTopByCategoryIdOrderByDisplayOrderDesc(Long categoryId);
+
+    boolean existsByCategoryCatalogBusinessIdAndCategoryCatalogActiveTrueAndCategoryActiveTrueAndActiveTrue(
+            Long businessId
+    );
 }

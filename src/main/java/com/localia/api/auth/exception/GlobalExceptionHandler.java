@@ -1,6 +1,7 @@
 package com.localia.api.auth.exception;
 
 import com.localia.api.business.exception.BusinessNotFoundException;
+import com.localia.api.business.exception.BusinessPublicationException;
 import com.localia.api.publiccatalog.exception.PublicCatalogNotFoundException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -27,6 +28,15 @@ public class GlobalExceptionHandler {
     ) {
         return ResponseEntity
                 .status(HttpStatus.NOT_FOUND)
+                .body(Map.of("message", exception.getMessage()));
+    }
+
+    @ExceptionHandler(BusinessPublicationException.class)
+    public ResponseEntity<Map<String, String>> handleBusinessPublicationException(
+            BusinessPublicationException exception
+    ) {
+        return ResponseEntity
+                .status(HttpStatus.BAD_REQUEST)
                 .body(Map.of("message", exception.getMessage()));
     }
 

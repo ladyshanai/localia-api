@@ -13,6 +13,7 @@ public record BusinessResponse(
         String coverImageUrl,
         String primaryColor,
         String secondaryColor,
+        boolean active,
         boolean published
 ) {
 }

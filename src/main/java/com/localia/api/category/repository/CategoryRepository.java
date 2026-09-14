@@ -15,4 +15,6 @@ public interface CategoryRepository extends JpaRepository<Category, Long> {
     Optional<Category> findByIdAndCatalogId(Long categoryId, Long catalogId);
 
     Optional<Category> findTopByCatalogIdOrderByDisplayOrderDesc(Long catalogId);
+
+    boolean existsByCatalogBusinessIdAndCatalogActiveTrueAndActiveTrue(Long businessId);
 }

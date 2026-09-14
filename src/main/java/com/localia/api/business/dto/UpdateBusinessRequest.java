@@ -33,8 +33,6 @@ public record UpdateBusinessRequest(
                 regexp = "^#[0-9A-Fa-f]{6}$",
                 message = "El color secundario debe tener formato hexadecimal, por ejemplo #FFFFFF"
         )
-        String secondaryColor,
-
-        Boolean published
+        String secondaryColor
 ) {
 }

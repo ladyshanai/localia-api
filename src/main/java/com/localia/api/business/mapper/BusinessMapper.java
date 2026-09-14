@@ -23,6 +23,7 @@ public interface BusinessMapper {
     @Mapping(target = "updatedAt", ignore = true)
     Business toEntity(CreateBusinessRequest request);
 
+    @Mapping(target = "active", source = "active")
     BusinessResponse toResponse(Business business);
 
     List<BusinessResponse> toResponseList(List<Business> businesses);
