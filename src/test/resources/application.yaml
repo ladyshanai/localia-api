@@ -12,4 +12,5 @@ google:
   client-id: test-google-client-id.apps.googleusercontent.com
 
 jwt:
-  secret: test-jwt-secret
+  secret: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=
+  expiration: 3600000
