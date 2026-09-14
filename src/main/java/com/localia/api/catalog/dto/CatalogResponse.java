@@ -6,6 +6,7 @@ public record CatalogResponse(
         String name,
         String description,
         String currency,
+        boolean whatsappEnabled,
         boolean active,
         int displayOrder
 ) {

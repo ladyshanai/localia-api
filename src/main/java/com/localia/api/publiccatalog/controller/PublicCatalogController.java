@@ -2,6 +2,7 @@ package com.localia.api.publiccatalog.controller;
 
 import com.localia.api.publiccatalog.dto.PublicBusinessPageResponse;
 import com.localia.api.publiccatalog.dto.PublicCatalogResponse;
+import com.localia.api.publiccatalog.dto.PublicItemDetailResponse;
 import com.localia.api.publiccatalog.service.PublicCatalogService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -35,6 +36,17 @@ public class PublicCatalogController {
     ) {
         return ResponseEntity.ok(
                 publicCatalogService.getPublicCatalog(businessSlug, catalogId)
+        );
+    }
+
+    @GetMapping("/{businessSlug}/catalogs/{catalogId}/items/{itemId}")
+    public ResponseEntity<PublicItemDetailResponse> getPublicItem(
+            @PathVariable String businessSlug,
+            @PathVariable Long catalogId,
+            @PathVariable Long itemId
+    ) {
+        return ResponseEntity.ok(
+                publicCatalogService.getPublicItem(businessSlug, catalogId, itemId)
         );
     }
 }

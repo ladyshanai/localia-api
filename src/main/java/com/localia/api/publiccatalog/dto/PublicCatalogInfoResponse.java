@@ -4,6 +4,7 @@ public record PublicCatalogInfoResponse(
         Long id,
         String name,
         String description,
-        String currency
+        String currency,
+        boolean whatsappEnabled
 ) {
 }

@@ -26,6 +26,9 @@ public class Catalog {
     @Column(nullable = false, length = 3)
     private String currency = "ARS";
 
+    @Column(name = "whatsapp_enabled", nullable = false)
+    private boolean whatsappEnabled = false;
+
     @Column(nullable = false)
     private boolean active = true;
 
@@ -95,6 +98,14 @@ public class Catalog {
 
     public void setCurrency(String currency) {
         this.currency = currency;
+    }
+
+    public boolean isWhatsappEnabled() {
+        return whatsappEnabled;
+    }
+
+    public void setWhatsappEnabled(boolean whatsappEnabled) {
+        this.whatsappEnabled = whatsappEnabled;
     }
 
     public boolean isActive() {

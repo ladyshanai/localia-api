@@ -18,7 +18,9 @@ public record CreateCatalogRequest(
                 regexp = "^[A-Z]{3}$",
                 message = "La moneda debe tener exactamente 3 letras mayúsculas"
         )
-        String currency
+        String currency,
+
+        boolean whatsappEnabled
 
 ) {
 }

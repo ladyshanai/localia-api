@@ -11,6 +11,7 @@ import com.localia.api.item.repository.ItemRepository;
 import com.localia.api.publiccatalog.dto.PublicBusinessPageResponse;
 import com.localia.api.publiccatalog.dto.PublicCatalogResponse;
 import com.localia.api.publiccatalog.dto.PublicCategoryResponse;
+import com.localia.api.publiccatalog.dto.PublicItemDetailResponse;
 import com.localia.api.publiccatalog.dto.PublicItemResponse;
 import com.localia.api.publiccatalog.exception.PublicCatalogNotFoundException;
 import com.localia.api.publiccatalog.mapper.PublicCatalogMapper;
@@ -103,6 +104,27 @@ public class PublicCatalogService {
                 catalogs.stream()
                         .map(mapper::toPublicBusinessCatalogResponse)
                         .toList()
+        );
+    }
+
+    @Transactional(readOnly = true)
+    public PublicItemDetailResponse getPublicItem(String businessSlug, Long catalogId, Long itemId) {
+        Business business = businessRepository
+                .findBySlugAndActiveTrueAndPublishedTrue(businessSlug)
+                .orElseThrow(PublicCatalogNotFoundException::new);
+
+        Catalog catalog = catalogRepository
+                .findByIdAndBusinessIdAndActiveTrue(catalogId, business.getId())
+                .orElseThrow(PublicCatalogNotFoundException::new);
+
+        Item item = itemRepository
+                .findPublicItem(itemId, catalog.getId(), business.getId())
+                .orElseThrow(PublicCatalogNotFoundException::new);
+
+        return new PublicItemDetailResponse(
+                mapper.toPublicBusinessResponse(business),
+                mapper.toPublicCatalogInfoResponse(catalog),
+                mapper.toPublicItemResponse(item)
         );
     }
 }
