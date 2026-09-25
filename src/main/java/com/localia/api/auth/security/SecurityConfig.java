@@ -33,14 +33,11 @@ public class SecurityConfig {
 
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
     private final List<String> allowedOrigins;
-    private final String uploadsPublicUrlPrefix;
 
     public SecurityConfig(
             JwtAuthenticationFilter jwtAuthenticationFilter,
             @Value("${app.cors.allowed-origins:http://localhost:4200}")
-            String allowedOrigins,
-            @Value("${app.storage.local.public-url-prefix:/uploads}")
-            String uploadsPublicUrlPrefix
+            String allowedOrigins
     ) {
         this.jwtAuthenticationFilter = jwtAuthenticationFilter;
 
@@ -48,8 +45,6 @@ public class SecurityConfig {
                 .map(String::trim)
                 .filter(origin -> !origin.isEmpty())
                 .toList();
-
-        this.uploadsPublicUrlPrefix = uploadsPublicUrlPrefix;
     }
 
     @Bean
@@ -73,9 +68,6 @@ public class SecurityConfig {
                         .permitAll()
 
                         .requestMatchers("/api/public/**")
-                        .permitAll()
-
-                        .requestMatchers(uploadsPublicUrlPrefix + "/**")
                         .permitAll()
 
                         .requestMatchers(

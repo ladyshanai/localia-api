@@ -17,6 +17,7 @@ jwt:
 
 app:
   storage:
-    local:
-      upload-dir: target/test-uploads
-      public-url-prefix: /uploads
+    supabase:
+      url: https://test.supabase.co
+      secret-key: test-only-secret-key
+      bucket: test-images

@@ -3,7 +3,7 @@ package com.localia.api.business.controller;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.localia.api.business.entity.Business;
 import com.localia.api.business.repository.BusinessRepository;
-import com.localia.api.common.storage.LocalImageStorageProperties;
+import com.localia.api.common.storage.ImageStorageService;
 import com.localia.api.user.entity.User;
 import com.localia.api.user.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -14,18 +14,21 @@ import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.WebApplicationContext;
 
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.Collections;
+import java.util.UUID;
 
 import static org.hamcrest.Matchers.startsWith;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -46,8 +49,8 @@ class BusinessLogoUploadIntegrationTest {
     @Autowired
     private BusinessRepository businessRepository;
 
-    @Autowired
-    private LocalImageStorageProperties storageProperties;
+    @MockitoBean
+    private ImageStorageService imageStorageService;
 
     private static final byte[] PNG_SIGNATURE = {
             (byte) 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x00
@@ -63,6 +66,10 @@ class BusinessLogoUploadIntegrationTest {
 
     @BeforeEach
     void setUp() {
+        when(imageStorageService.store(any(), anyString()))
+                .thenAnswer(invocation -> "https://test.supabase.co/storage/v1/object/public/test-images/"
+                        + invocation.getArgument(1) + "/" + UUID.randomUUID() + ".png");
+
         mockMvc = MockMvcBuilders.webAppContextSetup(webApplicationContext)
                 .apply(springSecurity())
                 .build();
@@ -115,7 +122,9 @@ class BusinessLogoUploadIntegrationTest {
                         .file(file)
                         .with(SecurityMockMvcRequestPostProcessors.authentication(ownerAuthentication)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.logoUrl").value(startsWith("/uploads/logos/")));
+                .andExpect(jsonPath("$.logoUrl").value(startsWith(
+                        "https://test.supabase.co/storage/v1/object/public/test-images/logos/"
+                )));
     }
 
     @Test
@@ -210,7 +219,7 @@ class BusinessLogoUploadIntegrationTest {
     }
 
     @Test
-    void uploadLogo_deletesPreviousLocalLogo_whenReplacedByNewUpload() throws Exception {
+    void uploadLogo_deletesPreviousLogo_whenReplacedByNewUpload() throws Exception {
         MockMultipartFile firstFile = new MockMultipartFile(
                 "file",
                 "logo.png",
@@ -227,8 +236,6 @@ class BusinessLogoUploadIntegrationTest {
                 .getContentAsString();
 
         String firstLogoUrl = new ObjectMapper().readTree(firstResponse).get("logoUrl").asText();
-        Path firstLogoPath = resolveStoredPath(firstLogoUrl);
-        assertTrue(Files.exists(firstLogoPath));
 
         MockMultipartFile secondFile = new MockMultipartFile(
                 "file",
@@ -242,11 +249,6 @@ class BusinessLogoUploadIntegrationTest {
                         .with(SecurityMockMvcRequestPostProcessors.authentication(ownerAuthentication)))
                 .andExpect(status().isOk());
 
-        assertFalse(Files.exists(firstLogoPath));
-    }
-
-    private Path resolveStoredPath(String imageUrl) {
-        String relative = imageUrl.substring(storageProperties.getPublicUrlPrefix().length() + 1);
-        return Path.of(storageProperties.getUploadDir()).resolve(relative);
+        verify(imageStorageService).delete(eq(firstLogoUrl));
     }
 }
