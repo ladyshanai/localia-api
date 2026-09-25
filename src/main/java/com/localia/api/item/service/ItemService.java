@@ -9,6 +9,8 @@ import com.localia.api.catalog.repository.CatalogRepository;
 import com.localia.api.category.entity.Category;
 import com.localia.api.category.exception.CategoryNotFoundException;
 import com.localia.api.category.repository.CategoryRepository;
+import com.localia.api.common.storage.ImageFileValidator;
+import com.localia.api.common.storage.ImageStorageService;
 import com.localia.api.item.dto.CreateItemRequest;
 import com.localia.api.item.dto.ItemResponse;
 import com.localia.api.item.dto.UpdateItemRequest;
@@ -19,30 +21,39 @@ import com.localia.api.item.repository.ItemRepository;
 import com.localia.api.user.entity.User;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 
 @Service
 public class ItemService {
 
+    private static final String ITEMS_FOLDER = "items";
+
     private final ItemRepository itemRepository;
     private final CategoryRepository categoryRepository;
     private final CatalogRepository catalogRepository;
     private final BusinessRepository businessRepository;
     private final ItemMapper itemMapper;
+    private final ImageFileValidator imageFileValidator;
+    private final ImageStorageService imageStorageService;
 
     public ItemService(
             ItemRepository itemRepository,
             CategoryRepository categoryRepository,
             CatalogRepository catalogRepository,
             BusinessRepository businessRepository,
-            ItemMapper itemMapper
+            ItemMapper itemMapper,
+            ImageFileValidator imageFileValidator,
+            ImageStorageService imageStorageService
     ) {
         this.itemRepository = itemRepository;
         this.categoryRepository = categoryRepository;
         this.catalogRepository = catalogRepository;
         this.businessRepository = businessRepository;
         this.itemMapper = itemMapper;
+        this.imageFileValidator = imageFileValidator;
+        this.imageStorageService = imageStorageService;
     }
 
     @Transactional
@@ -200,6 +211,34 @@ public class ItemService {
                 .orElseThrow(() -> new ItemNotFoundException(itemId));
 
         item.setActive(false);
+    }
+
+    @Transactional
+    public ItemResponse updateImage(
+            User user,
+            Long businessId,
+            Long catalogId,
+            Long categoryId,
+            Long itemId,
+            MultipartFile file
+    ) {
+        Business business = findOwnedBusinessOrThrow(user, businessId);
+        Catalog catalog = findCatalogInBusinessOrThrow(business.getId(), catalogId);
+        findCategoryInCatalogOrThrow(catalog.getId(), categoryId);
+
+        Item item = itemRepository.findByIdAndCategoryId(itemId, categoryId)
+                .orElseThrow(() -> new ItemNotFoundException(itemId));
+
+        imageFileValidator.validate(file);
+
+        String previousImageUrl = item.getImageUrl();
+
+        String imageUrl = imageStorageService.store(file, ITEMS_FOLDER);
+        item.setImageUrl(imageUrl);
+
+        imageStorageService.delete(previousImageUrl);
+
+        return itemMapper.toResponse(item);
     }
 
     private Business findOwnedBusinessOrThrow(User user, Long businessId) {

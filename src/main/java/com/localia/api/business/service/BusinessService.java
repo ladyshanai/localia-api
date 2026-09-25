@@ -10,10 +10,13 @@ import com.localia.api.business.mapper.BusinessMapper;
 import com.localia.api.business.repository.BusinessRepository;
 import com.localia.api.catalog.repository.CatalogRepository;
 import com.localia.api.category.repository.CategoryRepository;
+import com.localia.api.common.storage.ImageFileValidator;
+import com.localia.api.common.storage.ImageStorageService;
 import com.localia.api.item.repository.ItemRepository;
 import com.localia.api.user.entity.User;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.text.Normalizer;
 import java.time.OffsetDateTime;
@@ -24,24 +27,32 @@ import java.util.Optional;
 @Service
 public class BusinessService {
 
+    private static final String LOGOS_FOLDER = "logos";
+
     private final BusinessRepository businessRepository;
     private final BusinessMapper businessMapper;
     private final CatalogRepository catalogRepository;
     private final CategoryRepository categoryRepository;
     private final ItemRepository itemRepository;
+    private final ImageFileValidator imageFileValidator;
+    private final ImageStorageService imageStorageService;
 
     public BusinessService(
             BusinessRepository businessRepository,
             BusinessMapper businessMapper,
             CatalogRepository catalogRepository,
             CategoryRepository categoryRepository,
-            ItemRepository itemRepository
+            ItemRepository itemRepository,
+            ImageFileValidator imageFileValidator,
+            ImageStorageService imageStorageService
     ) {
         this.businessRepository = businessRepository;
         this.businessMapper = businessMapper;
         this.catalogRepository = catalogRepository;
         this.categoryRepository = categoryRepository;
         this.itemRepository = itemRepository;
+        this.imageFileValidator = imageFileValidator;
+        this.imageStorageService = imageStorageService;
     }
 
     @Transactional
@@ -157,6 +168,22 @@ public class BusinessService {
             business.setPublished(true);
             business.setPublishedAt(OffsetDateTime.now());
         }
+
+        return businessMapper.toResponse(business);
+    }
+
+    @Transactional
+    public BusinessResponse updateLogo(User owner, Long businessId, MultipartFile file) {
+        Business business = findOwnedBusinessOrThrow(owner.getId(), businessId);
+
+        imageFileValidator.validate(file);
+
+        String previousLogoUrl = business.getLogoUrl();
+
+        String logoUrl = imageStorageService.store(file, LOGOS_FOLDER);
+        business.setLogoUrl(logoUrl);
+
+        imageStorageService.delete(previousLogoUrl);
 
         return businessMapper.toResponse(business);
     }

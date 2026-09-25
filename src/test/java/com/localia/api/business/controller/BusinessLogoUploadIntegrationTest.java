@@ -1,0 +1,252 @@
+package com.localia.api.business.controller;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.localia.api.business.entity.Business;
+import com.localia.api.business.repository.BusinessRepository;
+import com.localia.api.common.storage.LocalImageStorageProperties;
+import com.localia.api.user.entity.User;
+import com.localia.api.user.repository.UserRepository;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.context.WebApplicationContext;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Collections;
+
+import static org.hamcrest.Matchers.startsWith;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@SpringBootTest
+@Transactional
+class BusinessLogoUploadIntegrationTest {
+
+    @Autowired
+    private WebApplicationContext webApplicationContext;
+
+    private MockMvc mockMvc;
+
+    @Autowired
+    private UserRepository userRepository;
+
+    @Autowired
+    private BusinessRepository businessRepository;
+
+    @Autowired
+    private LocalImageStorageProperties storageProperties;
+
+    private static final byte[] PNG_SIGNATURE = {
+            (byte) 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x00
+    };
+
+    private static final byte[] JPEG_SIGNATURE = {
+            (byte) 0xFF, (byte) 0xD8, (byte) 0xFF, (byte) 0xE0, 0x00, 0x00, 0x00, 0x00
+    };
+
+    private Business business;
+    private Business otherOwnerBusiness;
+    private Authentication ownerAuthentication;
+
+    @BeforeEach
+    void setUp() {
+        mockMvc = MockMvcBuilders.webAppContextSetup(webApplicationContext)
+                .apply(springSecurity())
+                .build();
+
+        User owner = new User();
+        owner.setGoogleSub("google-sub-owner");
+        owner.setEmail("owner@example.com");
+        owner.setName("Owner");
+        owner.setActive(true);
+        userRepository.save(owner);
+
+        User otherOwner = new User();
+        otherOwner.setGoogleSub("google-sub-other");
+        otherOwner.setEmail("other@example.com");
+        otherOwner.setName("Other Owner");
+        otherOwner.setActive(true);
+        userRepository.save(otherOwner);
+
+        business = new Business();
+        business.setOwner(owner);
+        business.setName("Localia Business");
+        business.setSlug("localia-business");
+        business.setActive(true);
+        businessRepository.save(business);
+
+        otherOwnerBusiness = new Business();
+        otherOwnerBusiness.setOwner(otherOwner);
+        otherOwnerBusiness.setName("Other Business");
+        otherOwnerBusiness.setSlug("other-business");
+        otherOwnerBusiness.setActive(true);
+        businessRepository.save(otherOwnerBusiness);
+
+        ownerAuthentication = new UsernamePasswordAuthenticationToken(
+                owner,
+                null,
+                Collections.emptyList()
+        );
+    }
+
+    @Test
+    void uploadLogo_returns200AndSetsLogoUrl_whenFileIsValidImage() throws Exception {
+        MockMultipartFile file = new MockMultipartFile(
+                "file",
+                "logo.png",
+                "image/png",
+                PNG_SIGNATURE
+        );
+
+        mockMvc.perform(multipart("/api/businesses/{businessId}/logo", business.getId())
+                        .file(file)
+                        .with(SecurityMockMvcRequestPostProcessors.authentication(ownerAuthentication)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.logoUrl").value(startsWith("/uploads/logos/")));
+    }
+
+    @Test
+    void uploadLogo_returns401_whenNotAuthenticated() throws Exception {
+        MockMultipartFile file = new MockMultipartFile(
+                "file",
+                "logo.png",
+                "image/png",
+                PNG_SIGNATURE
+        );
+
+        mockMvc.perform(multipart("/api/businesses/{businessId}/logo", business.getId())
+                        .file(file))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void uploadLogo_returns404_whenBusinessNotOwnedByUser() throws Exception {
+        MockMultipartFile file = new MockMultipartFile(
+                "file",
+                "logo.png",
+                "image/png",
+                PNG_SIGNATURE
+        );
+
+        mockMvc.perform(multipart("/api/businesses/{businessId}/logo", otherOwnerBusiness.getId())
+                        .file(file)
+                        .with(SecurityMockMvcRequestPostProcessors.authentication(ownerAuthentication)))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void uploadLogo_returns400_whenFileIsEmpty() throws Exception {
+        MockMultipartFile file = new MockMultipartFile(
+                "file",
+                "logo.png",
+                "image/png",
+                new byte[0]
+        );
+
+        mockMvc.perform(multipart("/api/businesses/{businessId}/logo", business.getId())
+                        .file(file)
+                        .with(SecurityMockMvcRequestPostProcessors.authentication(ownerAuthentication)))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void uploadLogo_returns400_whenContentTypeNotAllowed() throws Exception {
+        MockMultipartFile file = new MockMultipartFile(
+                "file",
+                "logo.gif",
+                "image/gif",
+                PNG_SIGNATURE
+        );
+
+        mockMvc.perform(multipart("/api/businesses/{businessId}/logo", business.getId())
+                        .file(file)
+                        .with(SecurityMockMvcRequestPostProcessors.authentication(ownerAuthentication)))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void uploadLogo_returns400_whenFileContentDoesNotMatchDeclaredType() throws Exception {
+        MockMultipartFile file = new MockMultipartFile(
+                "file",
+                "logo.png",
+                "image/png",
+                "not-a-real-png".getBytes()
+        );
+
+        mockMvc.perform(multipart("/api/businesses/{businessId}/logo", business.getId())
+                        .file(file)
+                        .with(SecurityMockMvcRequestPostProcessors.authentication(ownerAuthentication)))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void uploadLogo_returns400_whenFileExceedsMaxSize() throws Exception {
+        byte[] oversizedContent = new byte[6 * 1024 * 1024];
+        System.arraycopy(PNG_SIGNATURE, 0, oversizedContent, 0, PNG_SIGNATURE.length);
+        MockMultipartFile file = new MockMultipartFile(
+                "file",
+                "logo.png",
+                "image/png",
+                oversizedContent
+        );
+
+        mockMvc.perform(multipart("/api/businesses/{businessId}/logo", business.getId())
+                        .file(file)
+                        .with(SecurityMockMvcRequestPostProcessors.authentication(ownerAuthentication)))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void uploadLogo_deletesPreviousLocalLogo_whenReplacedByNewUpload() throws Exception {
+        MockMultipartFile firstFile = new MockMultipartFile(
+                "file",
+                "logo.png",
+                "image/png",
+                PNG_SIGNATURE
+        );
+
+        String firstResponse = mockMvc.perform(multipart("/api/businesses/{businessId}/logo", business.getId())
+                        .file(firstFile)
+                        .with(SecurityMockMvcRequestPostProcessors.authentication(ownerAuthentication)))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+
+        String firstLogoUrl = new ObjectMapper().readTree(firstResponse).get("logoUrl").asText();
+        Path firstLogoPath = resolveStoredPath(firstLogoUrl);
+        assertTrue(Files.exists(firstLogoPath));
+
+        MockMultipartFile secondFile = new MockMultipartFile(
+                "file",
+                "logo.jpg",
+                "image/jpeg",
+                JPEG_SIGNATURE
+        );
+
+        mockMvc.perform(multipart("/api/businesses/{businessId}/logo", business.getId())
+                        .file(secondFile)
+                        .with(SecurityMockMvcRequestPostProcessors.authentication(ownerAuthentication)))
+                .andExpect(status().isOk());
+
+        assertFalse(Files.exists(firstLogoPath));
+    }
+
+    private Path resolveStoredPath(String imageUrl) {
+        String relative = imageUrl.substring(storageProperties.getPublicUrlPrefix().length() + 1);
+        return Path.of(storageProperties.getUploadDir()).resolve(relative);
+    }
+}

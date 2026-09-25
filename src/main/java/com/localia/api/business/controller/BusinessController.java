@@ -17,7 +17,9 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 
@@ -83,6 +85,20 @@ public class BusinessController {
                         request.published(),
                         user
                 )
+        );
+    }
+
+    @PostMapping(
+            value = "/{businessId}/logo",
+            consumes = "multipart/form-data"
+    )
+    public ResponseEntity<BusinessResponse> uploadLogo(
+            @AuthenticationPrincipal User user,
+            @PathVariable Long businessId,
+            @RequestParam("file") MultipartFile file
+    ) {
+        return ResponseEntity.ok(
+                businessService.updateLogo(user, businessId, file)
         );
     }
 }

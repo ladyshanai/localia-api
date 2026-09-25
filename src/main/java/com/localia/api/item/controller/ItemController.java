@@ -19,7 +19,9 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 
@@ -133,5 +135,22 @@ public class ItemController {
     ) {
         itemService.deleteItem(user, businessId, catalogId, categoryId, itemId);
         return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping(
+            value = "/{itemId}/image",
+            consumes = "multipart/form-data"
+    )
+    public ResponseEntity<ItemResponse> uploadImage(
+            @AuthenticationPrincipal User user,
+            @PathVariable Long businessId,
+            @PathVariable Long catalogId,
+            @PathVariable Long categoryId,
+            @PathVariable Long itemId,
+            @RequestParam("file") MultipartFile file
+    ) {
+        return ResponseEntity.ok(
+                itemService.updateImage(user, businessId, catalogId, categoryId, itemId, file)
+        );
     }
 }

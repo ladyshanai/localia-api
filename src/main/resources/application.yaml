@@ -14,10 +14,18 @@ spring:
     properties:
       hibernate:
         format_sql: true
+  servlet:
+    multipart:
+      max-file-size: 6MB
+      max-request-size: 6MB
 
 app:
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:4200}
+  storage:
+    local:
+      upload-dir: ${STORAGE_LOCAL_UPLOAD_DIR:uploads}
+      public-url-prefix: ${STORAGE_LOCAL_PUBLIC_URL_PREFIX:/uploads}
 
 google:
   client-id: ${GOOGLE_CLIENT_ID}
