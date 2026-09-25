@@ -37,7 +37,7 @@ build/
 .env.local
 .env.dev
 .env.prod
-
+.env.example
 # Logs
 *.log
 
