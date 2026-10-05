@@ -27,8 +27,6 @@ import java.util.Optional;
 @Service
 public class BusinessService {
 
-    private static final String LOGOS_FOLDER = "logos";
-
     private final BusinessRepository businessRepository;
     private final BusinessMapper businessMapper;
     private final CatalogRepository catalogRepository;
@@ -180,7 +178,7 @@ public class BusinessService {
 
         String previousLogoUrl = business.getLogoUrl();
 
-        String logoUrl = imageStorageService.store(file, LOGOS_FOLDER);
+        String logoUrl = imageStorageService.store(file, "businesses/" + business.getId());
         business.setLogoUrl(logoUrl);
 
         imageStorageService.delete(previousLogoUrl);

@@ -190,6 +190,7 @@ class ItemImageUploadIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.imageUrl").value(startsWith(
                         "https://test.supabase.co/storage/v1/object/public/test-images/items/"
+                                + item.getId() + "/"
                 )));
     }
 

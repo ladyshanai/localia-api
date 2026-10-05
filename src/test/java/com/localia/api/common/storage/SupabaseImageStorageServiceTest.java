@@ -50,7 +50,8 @@ class SupabaseImageStorageServiceTest {
     @Test
     void store_uploadsToConfiguredBucketWithPrivateCredentialsAndReturnsPublicUrl() {
         server.expect(once(), requestTo(org.hamcrest.Matchers.matchesPattern(
-                        SUPABASE_URL + "/storage/v1/object/" + BUCKET + "/logos/[0-9a-f-]{36}\\.png"
+                        SUPABASE_URL + "/storage/v1/object/" + BUCKET
+                                + "/businesses/42/[0-9a-f-]{36}\\.png"
                 )))
                 .andExpect(method(POST))
                 .andExpect(header(HttpHeaders.AUTHORIZATION, "Bearer " + SECRET_KEY))
@@ -62,11 +63,12 @@ class SupabaseImageStorageServiceTest {
 
         String imageUrl = storageService.store(
                 new MockMultipartFile("file", "client-name.png", "image/png", PNG_SIGNATURE),
-                "logos"
+                "businesses/42"
         );
 
         assertTrue(imageUrl.matches(
-                SUPABASE_URL + "/storage/v1/object/public/" + BUCKET + "/logos/[0-9a-f-]{36}\\.png"
+                SUPABASE_URL + "/storage/v1/object/public/" + BUCKET
+                        + "/businesses/42/[0-9a-f-]{36}\\.png"
         ));
         server.verify();
     }
@@ -77,11 +79,12 @@ class SupabaseImageStorageServiceTest {
                 .andExpect(method(DELETE))
                 .andExpect(header(HttpHeaders.AUTHORIZATION, "Bearer " + SECRET_KEY))
                 .andExpect(header("apikey", SECRET_KEY))
-                .andExpect(jsonPath("$.prefixes[0]").value("logos/previous-image.png"))
+                .andExpect(jsonPath("$.prefixes[0]").value("businesses/42/previous-image.png"))
                 .andRespond(withSuccess());
 
         storageService.delete(
-                SUPABASE_URL + "/storage/v1/object/public/" + BUCKET + "/logos/previous-image.png"
+                SUPABASE_URL + "/storage/v1/object/public/" + BUCKET
+                        + "/businesses/42/previous-image.png"
         );
 
         server.verify();
@@ -98,13 +101,14 @@ class SupabaseImageStorageServiceTest {
     @Test
     void store_propagatesSupabaseFailures() {
         server.expect(once(), requestTo(org.hamcrest.Matchers.matchesPattern(
-                        SUPABASE_URL + "/storage/v1/object/" + BUCKET + "/logos/[0-9a-f-]{36}\\.png"
+                        SUPABASE_URL + "/storage/v1/object/" + BUCKET
+                                + "/businesses/42/[0-9a-f-]{36}\\.png"
                 )))
                 .andRespond(withServerError());
 
         assertThrows(RestClientResponseException.class, () -> storageService.store(
                 new MockMultipartFile("file", "logo.png", "image/png", PNG_SIGNATURE),
-                "logos"
+                "businesses/42"
         ));
 
         server.verify();

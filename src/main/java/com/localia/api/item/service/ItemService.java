@@ -28,8 +28,6 @@ import java.util.List;
 @Service
 public class ItemService {
 
-    private static final String ITEMS_FOLDER = "items";
-
     private final ItemRepository itemRepository;
     private final CategoryRepository categoryRepository;
     private final CatalogRepository catalogRepository;
@@ -233,7 +231,7 @@ public class ItemService {
 
         String previousImageUrl = item.getImageUrl();
 
-        String imageUrl = imageStorageService.store(file, ITEMS_FOLDER);
+        String imageUrl = imageStorageService.store(file, "items/" + item.getId());
         item.setImageUrl(imageUrl);
 
         imageStorageService.delete(previousImageUrl);

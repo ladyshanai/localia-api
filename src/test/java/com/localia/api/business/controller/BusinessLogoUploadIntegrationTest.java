@@ -123,7 +123,8 @@ class BusinessLogoUploadIntegrationTest {
                         .with(SecurityMockMvcRequestPostProcessors.authentication(ownerAuthentication)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.logoUrl").value(startsWith(
-                        "https://test.supabase.co/storage/v1/object/public/test-images/logos/"
+                        "https://test.supabase.co/storage/v1/object/public/test-images/businesses/"
+                                + business.getId() + "/"
                 )));
     }
 
