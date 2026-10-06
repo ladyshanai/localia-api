@@ -101,4 +101,18 @@ public class BusinessController {
                 businessService.updateLogo(user, businessId, file)
         );
     }
+
+    @PostMapping(
+            value = "/{businessId}/cover",
+            consumes = "multipart/form-data"
+    )
+    public ResponseEntity<BusinessResponse> uploadCover(
+            @AuthenticationPrincipal User user,
+            @PathVariable Long businessId,
+            @RequestParam("file") MultipartFile file
+    ) {
+        return ResponseEntity.ok(
+                businessService.updateCover(user, businessId, file)
+        );
+    }
 }

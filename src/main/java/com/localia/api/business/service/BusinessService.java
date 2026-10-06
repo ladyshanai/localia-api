@@ -186,6 +186,22 @@ public class BusinessService {
         return businessMapper.toResponse(business);
     }
 
+    @Transactional
+    public BusinessResponse updateCover(User owner, Long businessId, MultipartFile file) {
+        Business business = findOwnedBusinessOrThrow(owner.getId(), businessId);
+
+        imageFileValidator.validate(file);
+
+        String previousCoverUrl = business.getCoverImageUrl();
+
+        String coverUrl = imageStorageService.store(file, "businesses/" + business.getId() + "/cover");
+        business.setCoverImageUrl(coverUrl);
+
+        imageStorageService.delete(previousCoverUrl);
+
+        return businessMapper.toResponse(business);
+    }
+
     private Business findOwnedBusinessOrThrow(Long ownerId, Long businessId) {
         return businessRepository.findByIdAndOwnerId(businessId, ownerId)
                 .orElseThrow(() -> new BusinessNotFoundException(businessId));
