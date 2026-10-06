@@ -139,6 +139,7 @@ public class ItemService {
                 .orElseThrow(() -> new ItemNotFoundException(itemId));
 
         itemMapper.updateEntityFromRequest(request, item);
+        item.setUnit(request.unit());
         item.setPromotionalPrice(request.promotionalPrice());
 
         if (item.getPromotionalPrice() != null
