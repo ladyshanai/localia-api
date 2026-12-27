@@ -20,6 +20,15 @@ spring:
       max-request-size: 6MB
 
 app:
+  web-url: ${PUBLIC_WEB_URL:http://localhost:4200}
+  mercadopago:
+    client-id: ${MP_CLIENT_ID:}
+    client-secret: ${MP_CLIENT_SECRET:}
+    redirect-uri: ${MP_REDIRECT_URI:}
+    webhook-secret: ${MP_WEBHOOK_SECRET:}
+    encryption-key: ${MP_ENCRYPTION_KEY:}
+    trial-key: ${TRIAL_KEY:}
+    test-access-token: ${MP_TEST_ACCESS_TOKEN:}
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:4200}
   storage:

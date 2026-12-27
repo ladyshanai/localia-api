@@ -16,6 +16,8 @@ jwt:
   expiration: 3600000
 
 app:
+  jobs:
+    enabled: false
   storage:
     supabase:
       url: https://test.supabase.co

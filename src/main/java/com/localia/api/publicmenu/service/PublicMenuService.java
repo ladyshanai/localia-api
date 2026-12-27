@@ -93,7 +93,11 @@ public class PublicMenuService {
     @Transactional(readOnly = true)
     public PublicTableResponse getTable(String code) {
         return tableRepository.findByCodeAndActiveTrue(code)
-                .map(table -> new PublicTableResponse(table.getName(), table.getBusiness().getSlug()))
+                .map(table -> new PublicTableResponse(
+                        table.getName(),
+                        table.getBusiness().getSlug(),
+                        table.getBusiness().acceptsOrders()
+                ))
                 .orElseThrow(TableNotFoundException::new);
     }
 

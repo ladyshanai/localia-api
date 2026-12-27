@@ -1,8 +1,10 @@
 package com.localia.api.business.entity;
 
+import com.localia.api.payment.entity.PaymentAccount;
 import com.localia.api.user.entity.User;
 import jakarta.persistence.*;
 
+import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 
 @Entity
@@ -64,6 +66,18 @@ public class Business {
     @Column(nullable = false)
     private boolean active = true;
 
+    /** Cuenta de Mercado Pago donde cobra. Sin ella muestra el menú, pero no recibe pedidos. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "payment_account_id")
+    private PaymentAccount paymentAccount;
+
+    /** Lo que cobra Localia por cada pedido pagado, una vez terminada la prueba. */
+    @Column(name = "commission_percent", nullable = false, precision = 5, scale = 2)
+    private BigDecimal commissionPercent = BigDecimal.ONE;
+
+    @Column(name = "commission_accepted_at")
+    private OffsetDateTime commissionAcceptedAt;
+
     @Column(name = "published_at")
     private OffsetDateTime publishedAt;
 
@@ -90,6 +104,27 @@ public class Business {
     @PreUpdate
     public void preUpdate() {
         updatedAt = OffsetDateTime.now();
+    }
+
+    public void connect(PaymentAccount account) {
+        paymentAccount = account;
+        commissionAcceptedAt = OffsetDateTime.now();
+    }
+
+    public void disconnectPayments() {
+        paymentAccount = null;
+    }
+
+    public boolean acceptsOrders() {
+        return paymentAccount != null && paymentAccount.isUsable();
+    }
+
+    public PaymentAccount getPaymentAccount() {
+        return paymentAccount;
+    }
+
+    public BigDecimal getCommissionPercent() {
+        return commissionPercent;
     }
 
     public Long getId() {
