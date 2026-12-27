@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 
 import java.time.OffsetDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -28,8 +29,9 @@ public interface CustomerOrderRepository extends JpaRepository<CustomerOrder, Lo
     @Query("""
             select o from CustomerOrder o
             where o.business.id = :businessId
+              and o.status in :statuses
               and exists (select 1 from Payment p where p.order = o and p.approvedAt is not null)
             order by o.id desc
             """)
-    List<CustomerOrder> findPaid(Long businessId, Limit limit);
+    List<CustomerOrder> findPaid(Long businessId, Collection<OrderStatus> statuses, Limit limit);
 }

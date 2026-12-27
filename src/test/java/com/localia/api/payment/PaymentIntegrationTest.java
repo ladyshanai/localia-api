@@ -9,6 +9,7 @@ import com.localia.api.user.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -22,7 +23,14 @@ import org.springframework.web.util.UriComponentsBuilder;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ObjectNode;
 
+import java.io.BufferedReader;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.net.URI;
 import java.net.URLDecoder;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.OffsetDateTime;
@@ -34,8 +42,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.Callable;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
@@ -49,7 +59,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /** Sin transacción de prueba: lo que se comprueba es justamente qué queda guardado en cada paso. */
-@SpringBootTest
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class PaymentIntegrationTest {
 
     private static final FakeMercadoPago MP = new FakeMercadoPago();
@@ -78,6 +88,9 @@ class PaymentIntegrationTest {
     private JdbcTemplate jdbc;
     @Autowired
     private PaymentJobs jobs;
+
+    @Value("${local.server.port}")
+    private int port;
 
     private MockMvc mockMvc;
     private User owner;
@@ -526,7 +539,105 @@ class PaymentIntegrationTest {
         assertThat(statusOf(order)).isEqualTo("CANCELED");
     }
 
+    // --- Pedidos en vivo ---
+
+    @Test
+    void order_advancesOneStepAtATime_andMistakesCanBeCorrected() throws Exception {
+        String order = paidOrder();
+        changeStatus(createUser("stranger"), order, "RECEIVED", "IN_PREPARATION").andExpect(status().isNotFound());
+        changeStatus(owner, order, "RECEIVED", "READY").andExpect(status().isConflict());
+        changeStatus(owner, order, "RECEIVED", "CANCELED").andExpect(status().isConflict());
+        changeStatus(owner, order, "PENDING_PAYMENT", "RECEIVED").andExpect(status().isConflict());
+        assertThat(statusOf(order)).isEqualTo("RECEIVED");
+
+        changeStatus(employee, order, "RECEIVED", "IN_PREPARATION").andExpect(status().isNoContent());
+        // Otra persona tocó el mismo botón: no avanza dos veces.
+        changeStatus(owner, order, "RECEIVED", "IN_PREPARATION").andExpect(status().isNoContent());
+        assertThat(statusOf(order)).isEqualTo("IN_PREPARATION");
+        changeStatus(employee, order, "IN_PREPARATION", "READY").andExpect(status().isNoContent());
+        changeStatus(owner, order, "RECEIVED", "IN_PREPARATION").andExpect(status().isConflict());
+        assertThat(statusOf(order)).isEqualTo("READY");
+        changeStatus(employee, order, "READY", "DELIVERED").andExpect(status().isNoContent());
+        refundRequest(owner, order).andExpect(status().isConflict());
+        orders(owner).andExpect(jsonPath("$[0].status").value("DELIVERED"));
+
+        changeStatus(employee, order, "DELIVERED", "READY").andExpect(status().isNoContent());
+        refundRequest(owner, order).andExpect(status().isNoContent());
+        changeStatus(employee, order, "READY", "DELIVERED").andExpect(status().isConflict());
+        assertThat(statusOf(order)).isEqualTo("CANCELED");
+    }
+
+    @Test
+    void unpaidOrder_cannotAdvance() throws Exception {
+        connect(owner, businessId);
+        String order = createOrder();
+        changeStatus(owner, order, "RECEIVED", "IN_PREPARATION").andExpect(status().isConflict());
+        assertThat(statusOf(order)).isEqualTo("PENDING_PAYMENT");
+    }
+
+    @Test
+    void screens_areToldAboutChanges_withoutHoldingDatabaseConnections() throws Exception {
+        String url = "http://localhost:" + port + "/api/businesses/" + businessId + "/orders";
+        HttpClient client = HttpClient.newHttpClient();
+        try {
+            assertThat(client.send(HttpRequest.newBuilder(URI.create(url + "/stream")).build(),
+                    HttpResponse.BodyHandlers.discarding()).statusCode()).isEqualTo(401);
+            assertThat(openStream(client, url, createUser("stranger")).statusCode()).isEqualTo(404);
+
+            // Más pantallas que conexiones a la base (10).
+            List<BufferedReader> screens = new ArrayList<>();
+            for (int i = 0; i < 15; i++) {
+                HttpResponse<InputStream> response = openStream(client, url, i % 2 == 0 ? owner : employee);
+                assertThat(response.statusCode()).isEqualTo(200);
+                screens.add(new BufferedReader(new InputStreamReader(response.body(), StandardCharsets.UTF_8)));
+            }
+            for (BufferedReader screen : screens) {
+                waitFor(screen, "event:connected");
+            }
+
+            String order = paidOrder();
+            for (BufferedReader screen : screens) {
+                waitFor(screen, "event:changed");
+            }
+            changeStatus(owner, order, "RECEIVED", "IN_PREPARATION").andExpect(status().isNoContent());
+            for (BufferedReader screen : screens) {
+                waitFor(screen, "event:changed");
+            }
+        } finally {
+            // close() esperaría a que terminen las conexiones en vivo.
+            client.shutdownNow();
+        }
+    }
+
+    @Test
+    void session_canBeRenewed_onlyWhileItIsValid() throws Exception {
+        String token = JsonPath.read(body(mockMvc.perform(as(owner, post("/api/session/renew")))
+                .andExpect(status().isOk())), "$.token");
+        mockMvc.perform(get("/api/businesses/{id}/orders", businessId).header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk());
+        mockMvc.perform(post("/api/session/renew")).andExpect(status().isUnauthorized());
+        mockMvc.perform(post("/api/session/renew").header("Authorization", "Bearer x"))
+                .andExpect(status().isUnauthorized());
+    }
+
     // --- Ayudas ---
+
+    private ResultActions changeStatus(User user, String order, String from, String to) throws Exception {
+        return mockMvc.perform(as(user, post("/api/businesses/{id}/orders/{code}/status", businessId, order))
+                .contentType("application/json").content("{\"from\":\"%s\",\"to\":\"%s\"}".formatted(from, to)));
+    }
+
+    private HttpResponse<InputStream> openStream(HttpClient client, String url, User user) throws Exception {
+        return client.send(HttpRequest.newBuilder(URI.create(url + "/stream"))
+                .header("Authorization", "Bearer " + jwtService.generateToken(user)).build(),
+                HttpResponse.BodyHandlers.ofInputStream());
+    }
+
+    private void waitFor(BufferedReader screen, String line) throws Exception {
+        CompletableFuture<Boolean> found = CompletableFuture.supplyAsync(() ->
+                screen.lines().anyMatch(line::equals));
+        assertThat(found.get(5, TimeUnit.SECONDS)).isTrue();
+    }
 
     private String paidOrder() throws Exception {
         connect(owner, businessId);

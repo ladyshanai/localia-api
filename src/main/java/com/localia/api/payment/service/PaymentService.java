@@ -7,6 +7,7 @@ import com.localia.api.order.entity.OrderItemOption;
 import com.localia.api.order.entity.OrderStatus;
 import com.localia.api.order.exception.OrderNotFoundException;
 import com.localia.api.order.repository.CustomerOrderRepository;
+import com.localia.api.order.service.OrderChanged;
 import com.localia.api.payment.client.MercadoPagoClient;
 import com.localia.api.payment.client.MercadoPagoException;
 import com.localia.api.payment.client.MercadoPagoOrder;
@@ -22,6 +23,7 @@ import jakarta.persistence.LockModeType;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -65,6 +67,7 @@ public class PaymentService {
     private final MercadoPagoProperties properties;
     private final EntityManager entityManager;
     private final TransactionTemplate transaction;
+    private final ApplicationEventPublisher events;
     private final String webUrl;
 
     public PaymentService(
@@ -77,6 +80,7 @@ public class PaymentService {
             MercadoPagoProperties properties,
             EntityManager entityManager,
             TransactionTemplate transaction,
+            ApplicationEventPublisher events,
             @Value("${app.web-url:http://localhost:4200}") String webUrl
     ) {
         this.paymentRepository = paymentRepository;
@@ -88,6 +92,7 @@ public class PaymentService {
         this.properties = properties;
         this.entityManager = entityManager;
         this.transaction = transaction;
+        this.events = events;
         this.webUrl = webUrl.replaceAll("/+$", "");
     }
 
@@ -345,6 +350,9 @@ public class PaymentService {
                 // Todavía no pagó.
             }
             default -> log.warn("Estado desconocido de Mercado Pago en el pago {}: {}", paymentId, current.status());
+        }
+        if (payment.getStatus() != before) {
+            events.publishEvent(OrderChanged.of(order));
         }
     }
 

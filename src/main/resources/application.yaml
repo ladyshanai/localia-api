@@ -8,6 +8,8 @@ spring:
     username: ${SUPABASE_DB_USERNAME}
     password: ${SUPABASE_DB_PASSWORD}
   jpa:
+    # Si no, cada pantalla de pedidos conectada en vivo retiene una conexión a la base.
+    open-in-view: false
     hibernate:
       ddl-auto: validate
     show-sql: true

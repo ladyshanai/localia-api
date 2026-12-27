@@ -4,6 +4,7 @@ import com.localia.api.order.entity.CustomerOrder;
 import com.localia.api.order.entity.OrderStatus;
 import com.localia.api.order.exception.OrderNotFoundException;
 import com.localia.api.order.repository.CustomerOrderRepository;
+import com.localia.api.order.service.OrderChanged;
 import com.localia.api.payment.client.MercadoPagoClient;
 import com.localia.api.payment.client.MercadoPagoException;
 import com.localia.api.payment.entity.Payment;
@@ -18,6 +19,7 @@ import com.localia.api.user.entity.User;
 import jakarta.persistence.EntityManager;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -39,6 +41,7 @@ public class RefundService {
     private final MercadoPagoClient client;
     private final EntityManager entityManager;
     private final TransactionTemplate transaction;
+    private final ApplicationEventPublisher events;
 
     public RefundService(
             RefundRepository refundRepository,
@@ -49,7 +52,8 @@ public class RefundService {
             PaymentAccountService accountService,
             MercadoPagoClient client,
             EntityManager entityManager,
-            TransactionTemplate transaction
+            TransactionTemplate transaction,
+            ApplicationEventPublisher events
     ) {
         this.refundRepository = refundRepository;
         this.paymentRepository = paymentRepository;
@@ -60,6 +64,7 @@ public class RefundService {
         this.client = client;
         this.entityManager = entityManager;
         this.transaction = transaction;
+        this.events = events;
     }
 
     private record Attempt(Long paymentId, Long accountId, String mpOrderId, String idempotencyKey) {
@@ -92,6 +97,7 @@ public class RefundService {
             if (refund.getStatus() == RefundStatus.FAILED) {
                 refund.retry();
             }
+            events.publishEvent(OrderChanged.of(order));
             return refund.getId();
         });
         attempt(refundId);
@@ -162,6 +168,7 @@ public class RefundService {
             if (order.getStatus() != OrderStatus.REFUND_IN_PROGRESS) {
                 refund.retry();
             }
+            events.publishEvent(OrderChanged.of(order));
         });
     }
 }

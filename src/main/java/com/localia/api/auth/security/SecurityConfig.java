@@ -1,6 +1,7 @@
 package com.localia.api.auth.security;
 
 import com.localia.api.auth.jwt.JwtAuthenticationFilter;
+import jakarta.servlet.DispatcherType;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -64,6 +65,10 @@ public class SecurityConfig {
                 )
 
                 .authorizeHttpRequests(auth -> auth
+                        // Cierre de una conexión en vivo: ya se autorizó al abrirla.
+                        .dispatcherTypeMatchers(DispatcherType.ASYNC)
+                        .permitAll()
+
                         .requestMatchers("/api/auth/**")
                         .permitAll()
 
