@@ -1,11 +1,6 @@
 package com.localia.api.category.service;
 
 import com.localia.api.business.entity.Business;
-import com.localia.api.business.exception.BusinessNotFoundException;
-import com.localia.api.business.repository.BusinessRepository;
-import com.localia.api.catalog.entity.Catalog;
-import com.localia.api.catalog.exception.CatalogNotFoundException;
-import com.localia.api.catalog.repository.CatalogRepository;
 import com.localia.api.category.dto.CategoryResponse;
 import com.localia.api.category.dto.CreateCategoryRequest;
 import com.localia.api.category.dto.UpdateCategoryRequest;
@@ -13,6 +8,7 @@ import com.localia.api.category.entity.Category;
 import com.localia.api.category.exception.CategoryNotFoundException;
 import com.localia.api.category.mapper.CategoryMapper;
 import com.localia.api.category.repository.CategoryRepository;
+import com.localia.api.team.service.BusinessAccessService;
 import com.localia.api.user.entity.User;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -23,101 +19,73 @@ import java.util.List;
 public class CategoryService {
 
     private final CategoryRepository categoryRepository;
-    private final CatalogRepository catalogRepository;
-    private final BusinessRepository businessRepository;
+    private final BusinessAccessService accessService;
     private final CategoryMapper categoryMapper;
 
     public CategoryService(
             CategoryRepository categoryRepository,
-            CatalogRepository catalogRepository,
-            BusinessRepository businessRepository,
+            BusinessAccessService accessService,
             CategoryMapper categoryMapper
     ) {
         this.categoryRepository = categoryRepository;
-        this.catalogRepository = catalogRepository;
-        this.businessRepository = businessRepository;
+        this.accessService = accessService;
         this.categoryMapper = categoryMapper;
     }
 
     @Transactional
-    public CategoryResponse createCategory(
-            User user,
-            Long businessId,
-            Long catalogId,
-            CreateCategoryRequest request
-    ) {
-        Business business = findOwnedBusinessOrThrow(user, businessId);
-        Catalog catalog = findCatalogInBusinessOrThrow(business.getId(), catalogId);
+    public CategoryResponse createCategory(User user, Long businessId, CreateCategoryRequest request) {
+        Business business = accessService.requireOwner(user, businessId);
 
         Category category = categoryMapper.toEntity(request);
-        category.setCatalog(catalog);
+        category.setBusiness(business);
         category.setActive(true);
+        category.setDisplayOrder(
+                categoryRepository.findTopByBusinessIdOrderByDisplayOrderDesc(businessId)
+                        .map(last -> last.getDisplayOrder() + 1)
+                        .orElse(0)
+        );
 
-        int displayOrder = categoryRepository
-                .findTopByCatalogIdOrderByDisplayOrderDesc(catalogId)
-                .map(existingCategory -> existingCategory.getDisplayOrder() + 1)
-                .orElse(0);
-
-        category.setDisplayOrder(displayOrder);
-
-        Category savedCategory = categoryRepository.save(category);
-        return categoryMapper.toResponse(savedCategory);
+        return categoryMapper.toResponse(categoryRepository.save(category));
     }
 
     @Transactional(readOnly = true)
-    public List<CategoryResponse> getCategories(
-            User user,
-            Long businessId,
-            Long catalogId
-    ) {
-        Business business = findOwnedBusinessOrThrow(user, businessId);
-        findCatalogInBusinessOrThrow(business.getId(), catalogId);
+    public List<CategoryResponse> getCategories(User user, Long businessId) {
+        accessService.requireMember(user, businessId);
 
-        List<Category> categories = categoryRepository.findAllByCatalogIdOrderByDisplayOrderAsc(catalogId);
-        return categoryMapper.toResponseList(categories);
+        return categoryMapper.toResponseList(
+                categoryRepository.findAllByBusinessIdAndActiveTrueOrderByDisplayOrderAscIdAsc(businessId)
+        );
     }
 
     @Transactional(readOnly = true)
-    public CategoryResponse getCategory(
-            User user,
-            Long businessId,
-            Long catalogId,
-            Long categoryId
-    ) {
-        Business business = findOwnedBusinessOrThrow(user, businessId);
-        findCatalogInBusinessOrThrow(business.getId(), catalogId);
-
-        Category category = categoryRepository.findByIdAndCatalogId(categoryId, catalogId)
-                .orElseThrow(() -> new CategoryNotFoundException(categoryId));
-
-        return categoryMapper.toResponse(category);
+    public CategoryResponse getCategory(User user, Long businessId, Long categoryId) {
+        accessService.requireMember(user, businessId);
+        return categoryMapper.toResponse(findCategoryOrThrow(businessId, categoryId));
     }
 
     @Transactional
     public CategoryResponse updateCategory(
             User user,
             Long businessId,
-            Long catalogId,
             Long categoryId,
             UpdateCategoryRequest request
     ) {
-        Business business = findOwnedBusinessOrThrow(user, businessId);
-        findCatalogInBusinessOrThrow(business.getId(), catalogId);
+        accessService.requireOwner(user, businessId);
 
-        Category category = categoryRepository.findByIdAndCatalogId(categoryId, catalogId)
-                .orElseThrow(() -> new CategoryNotFoundException(categoryId));
-
+        Category category = findCategoryOrThrow(businessId, categoryId);
         categoryMapper.updateEntityFromRequest(request, category);
         return categoryMapper.toResponse(category);
     }
 
-    private Business findOwnedBusinessOrThrow(User user, Long businessId) {
-        return businessRepository.findByIdAndOwnerId(businessId, user.getId())
-                .orElseThrow(() -> new BusinessNotFoundException(businessId));
+    /** Baja lógica: la categoría y sus productos dejan de verse, pero no se borran. */
+    @Transactional
+    public void deleteCategory(User user, Long businessId, Long categoryId) {
+        accessService.requireOwner(user, businessId);
+        findCategoryOrThrow(businessId, categoryId).setActive(false);
     }
 
-    private Catalog findCatalogInBusinessOrThrow(Long businessId, Long catalogId) {
-        return catalogRepository.findByIdAndBusinessId(catalogId, businessId)
-                .orElseThrow(() -> new CatalogNotFoundException(catalogId));
+    private Category findCategoryOrThrow(Long businessId, Long categoryId) {
+        return categoryRepository.findByIdAndBusinessIdAndActiveTrue(categoryId, businessId)
+                .orElseThrow(() -> new CategoryNotFoundException(categoryId));
     }
 }

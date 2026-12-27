@@ -8,13 +8,11 @@ import java.util.Optional;
 
 public interface CategoryRepository extends JpaRepository<Category, Long> {
 
-    List<Category> findAllByCatalogIdOrderByDisplayOrderAsc(Long catalogId);
+    List<Category> findAllByBusinessIdAndActiveTrueOrderByDisplayOrderAscIdAsc(Long businessId);
 
-    List<Category> findAllByCatalogIdAndActiveTrueOrderByDisplayOrderAsc(Long catalogId);
+    Optional<Category> findByIdAndBusinessIdAndActiveTrue(Long categoryId, Long businessId);
 
-    Optional<Category> findByIdAndCatalogId(Long categoryId, Long catalogId);
+    Optional<Category> findTopByBusinessIdOrderByDisplayOrderDesc(Long businessId);
 
-    Optional<Category> findTopByCatalogIdOrderByDisplayOrderDesc(Long catalogId);
-
-    boolean existsByCatalogBusinessIdAndCatalogActiveTrueAndActiveTrue(Long businessId);
+    boolean existsByBusinessIdAndActiveTrue(Long businessId);
 }

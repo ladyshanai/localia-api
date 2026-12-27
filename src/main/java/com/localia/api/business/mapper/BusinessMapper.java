@@ -3,10 +3,9 @@ package com.localia.api.business.mapper;
 import com.localia.api.business.dto.BusinessResponse;
 import com.localia.api.business.dto.CreateBusinessRequest;
 import com.localia.api.business.entity.Business;
+import com.localia.api.team.entity.BusinessRole;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
-
-import java.util.List;
 
 @Mapper(componentModel = "spring")
 public interface BusinessMapper {
@@ -23,8 +22,5 @@ public interface BusinessMapper {
     @Mapping(target = "updatedAt", ignore = true)
     Business toEntity(CreateBusinessRequest request);
 
-    @Mapping(target = "active", source = "active")
-    BusinessResponse toResponse(Business business);
-
-    List<BusinessResponse> toResponseList(List<Business> businesses);
+    BusinessResponse toResponse(Business business, BusinessRole role);
 }

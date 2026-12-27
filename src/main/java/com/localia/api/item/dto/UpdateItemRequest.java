@@ -1,9 +1,12 @@
 package com.localia.api.item.dto;
 
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Size;
 
 import java.math.BigDecimal;
+import java.util.List;
 
 public record UpdateItemRequest(
 
@@ -22,7 +25,11 @@ public record UpdateItemRequest(
         String unit,
 
         @Size(max = 1000)
-        String imageUrl
+        String imageUrl,
+
+        /** Lista completa de opciones. Si no viene, quedan como estaban. */
+        @Size(max = 20)
+        List<@NotNull @Valid OptionGroupRequest> optionGroups
 
 ) {
 }

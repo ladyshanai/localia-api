@@ -3,13 +3,14 @@ package com.localia.api.item.controller;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.localia.api.business.entity.Business;
 import com.localia.api.business.repository.BusinessRepository;
-import com.localia.api.catalog.entity.Catalog;
-import com.localia.api.catalog.repository.CatalogRepository;
 import com.localia.api.category.entity.Category;
 import com.localia.api.category.repository.CategoryRepository;
 import com.localia.api.common.storage.ImageStorageService;
 import com.localia.api.item.entity.Item;
 import com.localia.api.item.repository.ItemRepository;
+import com.localia.api.team.entity.BusinessMember;
+import com.localia.api.team.entity.BusinessRole;
+import com.localia.api.team.repository.BusinessMemberRepository;
 import com.localia.api.user.entity.User;
 import com.localia.api.user.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -57,7 +58,7 @@ class ItemImageUploadIntegrationTest {
     private BusinessRepository businessRepository;
 
     @Autowired
-    private CatalogRepository catalogRepository;
+    private BusinessMemberRepository memberRepository;
 
     @Autowired
     private CategoryRepository categoryRepository;
@@ -77,11 +78,9 @@ class ItemImageUploadIntegrationTest {
     };
 
     private Business business;
-    private Catalog catalog;
     private Category category;
     private Item item;
     private Business otherOwnerBusiness;
-    private Catalog otherOwnerCatalog;
     private Category otherOwnerCategory;
     private Item otherOwnerItem;
     private Authentication ownerAuthentication;
@@ -116,16 +115,10 @@ class ItemImageUploadIntegrationTest {
         business.setSlug("localia-business");
         business.setActive(true);
         businessRepository.save(business);
-
-        catalog = new Catalog();
-        catalog.setBusiness(business);
-        catalog.setName("Catalog principal");
-        catalog.setCurrency("ARS");
-        catalog.setActive(true);
-        catalogRepository.save(catalog);
+        memberRepository.save(new BusinessMember(business, business.getOwner(), BusinessRole.OWNER));
 
         category = new Category();
-        category.setCatalog(catalog);
+        category.setBusiness(business);
         category.setName("Categoria principal");
         category.setDisplayOrder(1);
         category.setActive(true);
@@ -139,16 +132,10 @@ class ItemImageUploadIntegrationTest {
         otherOwnerBusiness.setSlug("other-business");
         otherOwnerBusiness.setActive(true);
         businessRepository.save(otherOwnerBusiness);
-
-        otherOwnerCatalog = new Catalog();
-        otherOwnerCatalog.setBusiness(otherOwnerBusiness);
-        otherOwnerCatalog.setName("Other catalog");
-        otherOwnerCatalog.setCurrency("ARS");
-        otherOwnerCatalog.setActive(true);
-        catalogRepository.save(otherOwnerCatalog);
+        memberRepository.save(new BusinessMember(otherOwnerBusiness, otherOwnerBusiness.getOwner(), BusinessRole.OWNER));
 
         otherOwnerCategory = new Category();
-        otherOwnerCategory.setCatalog(otherOwnerCatalog);
+        otherOwnerCategory.setBusiness(otherOwnerBusiness);
         otherOwnerCategory.setName("Other category");
         otherOwnerCategory.setDisplayOrder(1);
         otherOwnerCategory.setActive(true);
@@ -175,16 +162,16 @@ class ItemImageUploadIntegrationTest {
         return itemRepository.save(newItem);
     }
 
-    private String uploadUrl(Long businessId, Long catalogId, Long categoryId, Long itemId) {
-        return "/api/businesses/%d/catalogs/%d/categories/%d/items/%d/image"
-                .formatted(businessId, catalogId, categoryId, itemId);
+    private String uploadUrl(Long businessId, Long categoryId, Long itemId) {
+        return "/api/businesses/%d/categories/%d/items/%d/image"
+                .formatted(businessId, categoryId, itemId);
     }
 
     @Test
     void uploadImage_returns200AndSetsImageUrl_whenFileIsValidImage() throws Exception {
         MockMultipartFile file = new MockMultipartFile("file", "item.png", "image/png", PNG_SIGNATURE);
 
-        mockMvc.perform(multipart(uploadUrl(business.getId(), catalog.getId(), category.getId(), item.getId()))
+        mockMvc.perform(multipart(uploadUrl(business.getId(), category.getId(), item.getId()))
                         .file(file)
                         .with(SecurityMockMvcRequestPostProcessors.authentication(ownerAuthentication)))
                 .andExpect(status().isOk())
@@ -203,7 +190,7 @@ class ItemImageUploadIntegrationTest {
                 "not-a-real-png".getBytes()
         );
 
-        mockMvc.perform(multipart(uploadUrl(business.getId(), catalog.getId(), category.getId(), item.getId()))
+        mockMvc.perform(multipart(uploadUrl(business.getId(), category.getId(), item.getId()))
                         .file(file)
                         .with(SecurityMockMvcRequestPostProcessors.authentication(ownerAuthentication)))
                 .andExpect(status().isBadRequest());
@@ -213,7 +200,7 @@ class ItemImageUploadIntegrationTest {
     void uploadImage_returns400_whenContentTypeNotAllowed() throws Exception {
         MockMultipartFile file = new MockMultipartFile("file", "item.gif", "image/gif", PNG_SIGNATURE);
 
-        mockMvc.perform(multipart(uploadUrl(business.getId(), catalog.getId(), category.getId(), item.getId()))
+        mockMvc.perform(multipart(uploadUrl(business.getId(), category.getId(), item.getId()))
                         .file(file)
                         .with(SecurityMockMvcRequestPostProcessors.authentication(ownerAuthentication)))
                 .andExpect(status().isBadRequest());
@@ -223,7 +210,7 @@ class ItemImageUploadIntegrationTest {
     void uploadImage_returns400_whenFileIsEmpty() throws Exception {
         MockMultipartFile file = new MockMultipartFile("file", "item.png", "image/png", new byte[0]);
 
-        mockMvc.perform(multipart(uploadUrl(business.getId(), catalog.getId(), category.getId(), item.getId()))
+        mockMvc.perform(multipart(uploadUrl(business.getId(), category.getId(), item.getId()))
                         .file(file)
                         .with(SecurityMockMvcRequestPostProcessors.authentication(ownerAuthentication)))
                 .andExpect(status().isBadRequest());
@@ -233,7 +220,7 @@ class ItemImageUploadIntegrationTest {
     void uploadImage_returns401_whenNotAuthenticated() throws Exception {
         MockMultipartFile file = new MockMultipartFile("file", "item.png", "image/png", PNG_SIGNATURE);
 
-        mockMvc.perform(multipart(uploadUrl(business.getId(), catalog.getId(), category.getId(), item.getId()))
+        mockMvc.perform(multipart(uploadUrl(business.getId(), category.getId(), item.getId()))
                         .file(file))
                 .andExpect(status().isUnauthorized());
     }
@@ -244,7 +231,6 @@ class ItemImageUploadIntegrationTest {
 
         mockMvc.perform(multipart(uploadUrl(
                         otherOwnerBusiness.getId(),
-                        otherOwnerCatalog.getId(),
                         otherOwnerCategory.getId(),
                         otherOwnerItem.getId()
                 ))
@@ -254,13 +240,12 @@ class ItemImageUploadIntegrationTest {
     }
 
     @Test
-    void uploadImage_returns404_whenCatalogDoesNotBelongToBusiness() throws Exception {
+    void uploadImage_returns404_whenCategoryDoesNotBelongToBusiness() throws Exception {
         MockMultipartFile file = new MockMultipartFile("file", "item.png", "image/png", PNG_SIGNATURE);
 
         mockMvc.perform(multipart(uploadUrl(
                         business.getId(),
-                        otherOwnerCatalog.getId(),
-                        category.getId(),
+                        otherOwnerCategory.getId(),
                         item.getId()
                 ))
                         .file(file)
@@ -273,7 +258,7 @@ class ItemImageUploadIntegrationTest {
         MockMultipartFile firstFile = new MockMultipartFile("file", "item.png", "image/png", PNG_SIGNATURE);
 
         String firstResponse = mockMvc.perform(
-                        multipart(uploadUrl(business.getId(), catalog.getId(), category.getId(), item.getId()))
+                        multipart(uploadUrl(business.getId(), category.getId(), item.getId()))
                                 .file(firstFile)
                                 .with(SecurityMockMvcRequestPostProcessors.authentication(ownerAuthentication)))
                 .andExpect(status().isOk())
@@ -285,7 +270,7 @@ class ItemImageUploadIntegrationTest {
 
         MockMultipartFile secondFile = new MockMultipartFile("file", "item.jpg", "image/jpeg", JPEG_SIGNATURE);
 
-        mockMvc.perform(multipart(uploadUrl(business.getId(), catalog.getId(), category.getId(), item.getId()))
+        mockMvc.perform(multipart(uploadUrl(business.getId(), category.getId(), item.getId()))
                         .file(secondFile)
                         .with(SecurityMockMvcRequestPostProcessors.authentication(ownerAuthentication)))
                 .andExpect(status().isOk());

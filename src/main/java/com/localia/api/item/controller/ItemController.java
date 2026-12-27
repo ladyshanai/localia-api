@@ -26,7 +26,7 @@ import org.springframework.web.multipart.MultipartFile;
 import java.util.List;
 
 @RestController
-@RequestMapping("/api/businesses/{businessId}/catalogs/{catalogId}/categories/{categoryId}/items")
+@RequestMapping("/api/businesses/{businessId}/categories/{categoryId}/items")
 public class ItemController {
 
     private final ItemService itemService;
@@ -39,47 +39,43 @@ public class ItemController {
     public ResponseEntity<ItemResponse> createItem(
             @AuthenticationPrincipal User user,
             @PathVariable Long businessId,
-            @PathVariable Long catalogId,
             @PathVariable Long categoryId,
             @Valid @RequestBody CreateItemRequest request
     ) {
         return ResponseEntity
                 .status(HttpStatus.CREATED)
-                .body(itemService.createItem(user, businessId, catalogId, categoryId, request));
+                .body(itemService.createItem(user, businessId, categoryId, request));
     }
 
     @GetMapping
     public ResponseEntity<List<ItemResponse>> getItems(
             @AuthenticationPrincipal User user,
             @PathVariable Long businessId,
-            @PathVariable Long catalogId,
             @PathVariable Long categoryId
     ) {
-        return ResponseEntity.ok(itemService.getItems(user, businessId, catalogId, categoryId));
+        return ResponseEntity.ok(itemService.getItems(user, businessId, categoryId));
     }
 
     @GetMapping("/{itemId}")
     public ResponseEntity<ItemResponse> getItem(
             @AuthenticationPrincipal User user,
             @PathVariable Long businessId,
-            @PathVariable Long catalogId,
             @PathVariable Long categoryId,
             @PathVariable Long itemId
     ) {
-        return ResponseEntity.ok(itemService.getItem(user, businessId, catalogId, categoryId, itemId));
+        return ResponseEntity.ok(itemService.getItem(user, businessId, categoryId, itemId));
     }
 
     @PutMapping("/{itemId}")
     public ResponseEntity<ItemResponse> updateItem(
             @AuthenticationPrincipal User user,
             @PathVariable Long businessId,
-            @PathVariable Long catalogId,
             @PathVariable Long categoryId,
             @PathVariable Long itemId,
             @Valid @RequestBody UpdateItemRequest request
     ) {
         return ResponseEntity.ok(
-                itemService.updateItem(user, businessId, catalogId, categoryId, itemId, request)
+                itemService.updateItem(user, businessId, categoryId, itemId, request)
         );
     }
 
@@ -87,7 +83,6 @@ public class ItemController {
     public ResponseEntity<ItemResponse> updateAvailability(
             @AuthenticationPrincipal User user,
             @PathVariable Long businessId,
-            @PathVariable Long catalogId,
             @PathVariable Long categoryId,
             @PathVariable Long itemId,
             @Valid @RequestBody UpdateItemAvailabilityRequest request
@@ -96,7 +91,6 @@ public class ItemController {
                 itemService.updateAvailability(
                         user,
                         businessId,
-                        catalogId,
                         categoryId,
                         itemId,
                         request.available()
@@ -108,7 +102,6 @@ public class ItemController {
     public ResponseEntity<ItemResponse> updateFeatured(
             @AuthenticationPrincipal User user,
             @PathVariable Long businessId,
-            @PathVariable Long catalogId,
             @PathVariable Long categoryId,
             @PathVariable Long itemId,
             @Valid @RequestBody UpdateItemFeaturedRequest request
@@ -117,7 +110,6 @@ public class ItemController {
                 itemService.updateFeatured(
                         user,
                         businessId,
-                        catalogId,
                         categoryId,
                         itemId,
                         request.featured()
@@ -129,11 +121,10 @@ public class ItemController {
     public ResponseEntity<Void> deleteItem(
             @AuthenticationPrincipal User user,
             @PathVariable Long businessId,
-            @PathVariable Long catalogId,
             @PathVariable Long categoryId,
             @PathVariable Long itemId
     ) {
-        itemService.deleteItem(user, businessId, catalogId, categoryId, itemId);
+        itemService.deleteItem(user, businessId, categoryId, itemId);
         return ResponseEntity.noContent().build();
     }
 
@@ -144,13 +135,12 @@ public class ItemController {
     public ResponseEntity<ItemResponse> uploadImage(
             @AuthenticationPrincipal User user,
             @PathVariable Long businessId,
-            @PathVariable Long catalogId,
             @PathVariable Long categoryId,
             @PathVariable Long itemId,
             @RequestParam("file") MultipartFile file
     ) {
         return ResponseEntity.ok(
-                itemService.updateImage(user, businessId, catalogId, categoryId, itemId, file)
+                itemService.updateImage(user, businessId, categoryId, itemId, file)
         );
     }
 }

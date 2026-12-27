@@ -1,6 +1,7 @@
 package com.localia.api.item.dto;
 
 import java.math.BigDecimal;
+import java.util.List;
 
 public record ItemResponse(
         Long id,
@@ -14,6 +15,7 @@ public record ItemResponse(
         boolean available,
         boolean featured,
         int displayOrder,
-        boolean active
+        boolean active,
+        List<OptionGroupResponse> optionGroups
 ) {
 }

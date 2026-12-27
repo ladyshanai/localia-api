@@ -1,5 +1,7 @@
 package com.localia.api.business.dto;
 
+import com.localia.api.team.entity.BusinessRole;
+
 public record BusinessResponse(
         Long id,
         String name,
@@ -14,6 +16,7 @@ public record BusinessResponse(
         String primaryColor,
         String secondaryColor,
         boolean active,
-        boolean published
+        boolean published,
+        BusinessRole role
 ) {
 }

@@ -5,6 +5,7 @@ import com.localia.api.auth.exception.UserDisabledException;
 import com.localia.api.auth.google.GoogleTokenVerifierService;
 import com.localia.api.auth.google.GoogleUserInfo;
 import com.localia.api.auth.jwt.JwtService;
+import com.localia.api.team.service.TeamService;
 import com.localia.api.user.dto.UserResponse;
 import com.localia.api.user.entity.User;
 import com.localia.api.user.repository.UserRepository;
@@ -19,15 +20,18 @@ public class AuthService {
     private final GoogleTokenVerifierService googleTokenVerifierService;
     private final UserRepository userRepository;
     private final JwtService jwtService;
+    private final TeamService teamService;
 
     public AuthService(
             GoogleTokenVerifierService googleTokenVerifierService,
             UserRepository userRepository,
-            JwtService jwtService
+            JwtService jwtService,
+            TeamService teamService
     ) {
         this.googleTokenVerifierService = googleTokenVerifierService;
         this.userRepository = userRepository;
         this.jwtService = jwtService;
+        this.teamService = teamService;
     }
 
     @Transactional
@@ -42,6 +46,8 @@ public class AuthService {
         if (!user.isActive()) {
             throw new UserDisabledException();
         }
+
+        teamService.acceptPendingInvitations(user);
 
         String token = jwtService.generateToken(user);
 

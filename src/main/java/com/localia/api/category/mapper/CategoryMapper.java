@@ -16,20 +16,19 @@ import java.util.List;
 public interface CategoryMapper {
 
     @Mapping(target = "id", ignore = true)
-    @Mapping(target = "catalog", ignore = true)
+    @Mapping(target = "business", ignore = true)
     @Mapping(target = "active", ignore = true)
     @Mapping(target = "displayOrder", ignore = true)
     @Mapping(target = "createdAt", ignore = true)
     Category toEntity(CreateCategoryRequest request);
 
-    @Mapping(target = "catalogId", source = "catalog.id")
     CategoryResponse toResponse(Category category);
 
     List<CategoryResponse> toResponseList(List<Category> categories);
 
     @BeanMapping(nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)
     @Mapping(target = "id", ignore = true)
-    @Mapping(target = "catalog", ignore = true)
+    @Mapping(target = "business", ignore = true)
     @Mapping(target = "active", ignore = true)
     @Mapping(target = "displayOrder", ignore = true)
     @Mapping(target = "createdAt", ignore = true)

@@ -1,6 +1,6 @@
 package com.localia.api.category.entity;
 
-import com.localia.api.catalog.entity.Catalog;
+import com.localia.api.business.entity.Business;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -23,8 +23,8 @@ public class Category {
     private Long id;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "catalog_id", nullable = false)
-    private Catalog catalog;
+    @JoinColumn(name = "business_id", nullable = false)
+    private Business business;
 
     @Column(nullable = false, length = 150)
     private String name;
@@ -58,12 +58,12 @@ public class Category {
         this.id = id;
     }
 
-    public Catalog getCatalog() {
-        return catalog;
+    public Business getBusiness() {
+        return business;
     }
 
-    public void setCatalog(Catalog catalog) {
-        this.catalog = catalog;
+    public void setBusiness(Business business) {
+        this.business = business;
     }
 
     public String getName() {

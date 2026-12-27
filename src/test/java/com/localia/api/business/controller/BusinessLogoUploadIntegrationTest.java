@@ -4,6 +4,9 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.localia.api.business.entity.Business;
 import com.localia.api.business.repository.BusinessRepository;
 import com.localia.api.common.storage.ImageStorageService;
+import com.localia.api.team.entity.BusinessMember;
+import com.localia.api.team.entity.BusinessRole;
+import com.localia.api.team.repository.BusinessMemberRepository;
 import com.localia.api.user.entity.User;
 import com.localia.api.user.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -48,6 +51,9 @@ class BusinessLogoUploadIntegrationTest {
 
     @Autowired
     private BusinessRepository businessRepository;
+
+    @Autowired
+    private BusinessMemberRepository memberRepository;
 
     @MockitoBean
     private ImageStorageService imageStorageService;
@@ -94,6 +100,7 @@ class BusinessLogoUploadIntegrationTest {
         business.setSlug("localia-business");
         business.setActive(true);
         businessRepository.save(business);
+        memberRepository.save(new BusinessMember(business, business.getOwner(), BusinessRole.OWNER));
 
         otherOwnerBusiness = new Business();
         otherOwnerBusiness.setOwner(otherOwner);
@@ -101,6 +108,7 @@ class BusinessLogoUploadIntegrationTest {
         otherOwnerBusiness.setSlug("other-business");
         otherOwnerBusiness.setActive(true);
         businessRepository.save(otherOwnerBusiness);
+        memberRepository.save(new BusinessMember(otherOwnerBusiness, otherOwnerBusiness.getOwner(), BusinessRole.OWNER));
 
         ownerAuthentication = new UsernamePasswordAuthenticationToken(
                 owner,

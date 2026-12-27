@@ -5,14 +5,16 @@ import com.localia.api.business.dto.CreateBusinessRequest;
 import com.localia.api.business.dto.UpdateBusinessRequest;
 import com.localia.api.business.entity.Business;
 import com.localia.api.business.exception.BusinessPublicationException;
-import com.localia.api.business.exception.BusinessNotFoundException;
 import com.localia.api.business.mapper.BusinessMapper;
 import com.localia.api.business.repository.BusinessRepository;
-import com.localia.api.catalog.repository.CatalogRepository;
 import com.localia.api.category.repository.CategoryRepository;
 import com.localia.api.common.storage.ImageFileValidator;
 import com.localia.api.common.storage.ImageStorageService;
 import com.localia.api.item.repository.ItemRepository;
+import com.localia.api.team.entity.BusinessMember;
+import com.localia.api.team.entity.BusinessRole;
+import com.localia.api.team.repository.BusinessMemberRepository;
+import com.localia.api.team.service.BusinessAccessService;
 import com.localia.api.user.entity.User;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -29,28 +31,31 @@ public class BusinessService {
 
     private final BusinessRepository businessRepository;
     private final BusinessMapper businessMapper;
-    private final CatalogRepository catalogRepository;
     private final CategoryRepository categoryRepository;
     private final ItemRepository itemRepository;
     private final ImageFileValidator imageFileValidator;
     private final ImageStorageService imageStorageService;
+    private final BusinessMemberRepository memberRepository;
+    private final BusinessAccessService accessService;
 
     public BusinessService(
             BusinessRepository businessRepository,
             BusinessMapper businessMapper,
-            CatalogRepository catalogRepository,
             CategoryRepository categoryRepository,
             ItemRepository itemRepository,
             ImageFileValidator imageFileValidator,
-            ImageStorageService imageStorageService
+            ImageStorageService imageStorageService,
+            BusinessMemberRepository memberRepository,
+            BusinessAccessService accessService
     ) {
         this.businessRepository = businessRepository;
         this.businessMapper = businessMapper;
-        this.catalogRepository = catalogRepository;
         this.categoryRepository = categoryRepository;
         this.itemRepository = itemRepository;
         this.imageFileValidator = imageFileValidator;
         this.imageStorageService = imageStorageService;
+        this.memberRepository = memberRepository;
+        this.accessService = accessService;
     }
 
     @Transactional
@@ -62,26 +67,28 @@ public class BusinessService {
         business.setBusinessType(request.businessType().trim());
 
         Business savedBusiness = businessRepository.save(business);
-        return businessMapper.toResponse(savedBusiness);
+        memberRepository.save(new BusinessMember(savedBusiness, owner, BusinessRole.OWNER));
+
+        return businessMapper.toResponse(savedBusiness, BusinessRole.OWNER);
     }
 
     @Transactional(readOnly = true)
-    public List<BusinessResponse> getBusinessesForOwner(User owner) {
-        return businessRepository.findAllByOwnerId(owner.getId())
+    public List<BusinessResponse> getBusinessesForUser(User user) {
+        return memberRepository.findAllByUserIdOrderByBusinessIdAsc(user.getId())
                 .stream()
-                .map(businessMapper::toResponse)
+                .map(member -> businessMapper.toResponse(member.getBusiness(), member.getRole()))
                 .toList();
     }
 
     @Transactional(readOnly = true)
-    public BusinessResponse getBusinessForOwner(User owner, Long businessId) {
-        Business business = findOwnedBusinessOrThrow(owner.getId(), businessId);
-        return businessMapper.toResponse(business);
+    public BusinessResponse getBusinessForUser(User user, Long businessId) {
+        BusinessMember member = accessService.requireMember(user, businessId);
+        return businessMapper.toResponse(member.getBusiness(), member.getRole());
     }
 
     @Transactional
     public BusinessResponse updateBusiness(User owner, Long businessId, UpdateBusinessRequest request) {
-        Business business = findOwnedBusinessOrThrow(owner.getId(), businessId);
+        Business business = accessService.requireOwner(owner, businessId);
 
         if (request.name() != null && !request.name().isBlank()) {
             String trimmedName = request.name().trim();
@@ -119,7 +126,7 @@ public class BusinessService {
             business.setSecondaryColor(request.secondaryColor());
         }
 
-        return businessMapper.toResponse(business);
+        return businessMapper.toResponse(business, BusinessRole.OWNER);
     }
 
     @Transactional
@@ -128,12 +135,12 @@ public class BusinessService {
             boolean published,
             User authenticatedUser
     ) {
-        Business business = findOwnedBusinessOrThrow(authenticatedUser.getId(), businessId);
+        Business business = accessService.requireOwner(authenticatedUser, businessId);
 
         if (!published) {
             business.setPublished(false);
             business.setPublishedAt(null);
-            return businessMapper.toResponse(business);
+            return businessMapper.toResponse(business, BusinessRole.OWNER);
         }
 
         if (!business.isActive()) {
@@ -142,23 +149,15 @@ public class BusinessService {
             );
         }
 
-        if (!catalogRepository.existsByBusinessIdAndActiveTrue(businessId)) {
+        if (!categoryRepository.existsByBusinessIdAndActiveTrue(businessId)) {
             throw new BusinessPublicationException(
-                    "Creá al menos un catálogo activo antes de publicar."
+                    "Creá al menos una categoría antes de publicar."
             );
         }
 
-        if (!categoryRepository.existsByCatalogBusinessIdAndCatalogActiveTrueAndActiveTrue(businessId)) {
+        if (!itemRepository.existsByCategoryBusinessIdAndCategoryActiveTrueAndActiveTrue(businessId)) {
             throw new BusinessPublicationException(
-                    "Creá al menos una categoría activa antes de publicar."
-            );
-        }
-
-        if (!itemRepository.existsByCategoryCatalogBusinessIdAndCategoryCatalogActiveTrueAndCategoryActiveTrueAndActiveTrue(
-                businessId
-        )) {
-            throw new BusinessPublicationException(
-                    "Creá al menos un producto o servicio activo antes de publicar."
+                    "Creá al menos un producto antes de publicar."
             );
         }
 
@@ -167,12 +166,12 @@ public class BusinessService {
             business.setPublishedAt(OffsetDateTime.now());
         }
 
-        return businessMapper.toResponse(business);
+        return businessMapper.toResponse(business, BusinessRole.OWNER);
     }
 
     @Transactional
     public BusinessResponse updateLogo(User owner, Long businessId, MultipartFile file) {
-        Business business = findOwnedBusinessOrThrow(owner.getId(), businessId);
+        Business business = accessService.requireOwner(owner, businessId);
 
         imageFileValidator.validate(file);
 
@@ -183,12 +182,12 @@ public class BusinessService {
 
         imageStorageService.delete(previousLogoUrl);
 
-        return businessMapper.toResponse(business);
+        return businessMapper.toResponse(business, BusinessRole.OWNER);
     }
 
     @Transactional
     public BusinessResponse updateCover(User owner, Long businessId, MultipartFile file) {
-        Business business = findOwnedBusinessOrThrow(owner.getId(), businessId);
+        Business business = accessService.requireOwner(owner, businessId);
 
         imageFileValidator.validate(file);
 
@@ -199,12 +198,7 @@ public class BusinessService {
 
         imageStorageService.delete(previousCoverUrl);
 
-        return businessMapper.toResponse(business);
-    }
-
-    private Business findOwnedBusinessOrThrow(Long ownerId, Long businessId) {
-        return businessRepository.findByIdAndOwnerId(businessId, ownerId)
-                .orElseThrow(() -> new BusinessNotFoundException(businessId));
+        return businessMapper.toResponse(business, BusinessRole.OWNER);
     }
 
     private String generateUniqueSlug(String name, Long currentBusinessId) {

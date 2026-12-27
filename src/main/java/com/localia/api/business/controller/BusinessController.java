@@ -48,7 +48,7 @@ public class BusinessController {
             @AuthenticationPrincipal User user
     ) {
         return ResponseEntity.ok(
-                businessService.getBusinessesForOwner(user)
+                businessService.getBusinessesForUser(user)
         );
     }
 
@@ -58,7 +58,7 @@ public class BusinessController {
             @PathVariable Long id
     ) {
         return ResponseEntity.ok(
-                businessService.getBusinessForOwner(user, id)
+                businessService.getBusinessForUser(user, id)
         );
     }
 

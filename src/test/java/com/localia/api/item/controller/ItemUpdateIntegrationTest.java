@@ -2,12 +2,13 @@ package com.localia.api.item.controller;
 
 import com.localia.api.business.entity.Business;
 import com.localia.api.business.repository.BusinessRepository;
-import com.localia.api.catalog.entity.Catalog;
-import com.localia.api.catalog.repository.CatalogRepository;
 import com.localia.api.category.entity.Category;
 import com.localia.api.category.repository.CategoryRepository;
 import com.localia.api.item.entity.Item;
 import com.localia.api.item.repository.ItemRepository;
+import com.localia.api.team.entity.BusinessMember;
+import com.localia.api.team.entity.BusinessRole;
+import com.localia.api.team.repository.BusinessMemberRepository;
 import com.localia.api.user.entity.User;
 import com.localia.api.user.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -46,7 +47,7 @@ class ItemUpdateIntegrationTest {
     private BusinessRepository businessRepository;
 
     @Autowired
-    private CatalogRepository catalogRepository;
+    private BusinessMemberRepository memberRepository;
 
     @Autowired
     private CategoryRepository categoryRepository;
@@ -55,7 +56,6 @@ class ItemUpdateIntegrationTest {
     private ItemRepository itemRepository;
 
     private Business business;
-    private Catalog catalog;
     private Category category;
     private Item item;
     private Authentication ownerAuthentication;
@@ -79,16 +79,10 @@ class ItemUpdateIntegrationTest {
         business.setSlug("item-update-business");
         business.setActive(true);
         businessRepository.save(business);
-
-        catalog = new Catalog();
-        catalog.setBusiness(business);
-        catalog.setName("Item Update Catalog");
-        catalog.setCurrency("ARS");
-        catalog.setActive(true);
-        catalogRepository.save(catalog);
+        memberRepository.save(new BusinessMember(business, business.getOwner(), BusinessRole.OWNER));
 
         category = new Category();
-        category.setCatalog(catalog);
+        category.setBusiness(business);
         category.setName("Item Update Category");
         category.setDisplayOrder(1);
         category.setActive(true);
@@ -112,8 +106,8 @@ class ItemUpdateIntegrationTest {
 
     @Test
     void updateItem_clearsUnitAndPromotionalPrice_whenRequestValuesAreNull() throws Exception {
-        mockMvc.perform(put("/api/businesses/{businessId}/catalogs/{catalogId}/categories/{categoryId}/items/{itemId}",
-                        business.getId(), catalog.getId(), category.getId(), item.getId())
+        mockMvc.perform(put("/api/businesses/{businessId}/categories/{categoryId}/items/{itemId}",
+                        business.getId(), category.getId(), item.getId())
                         .contentType("application/json")
                         .content("""
                                 {

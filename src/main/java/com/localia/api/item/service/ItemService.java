@@ -1,11 +1,5 @@
 package com.localia.api.item.service;
 
-import com.localia.api.business.entity.Business;
-import com.localia.api.business.exception.BusinessNotFoundException;
-import com.localia.api.business.repository.BusinessRepository;
-import com.localia.api.catalog.entity.Catalog;
-import com.localia.api.catalog.exception.CatalogNotFoundException;
-import com.localia.api.catalog.repository.CatalogRepository;
 import com.localia.api.category.entity.Category;
 import com.localia.api.category.exception.CategoryNotFoundException;
 import com.localia.api.category.repository.CategoryRepository;
@@ -15,9 +9,11 @@ import com.localia.api.item.dto.CreateItemRequest;
 import com.localia.api.item.dto.ItemResponse;
 import com.localia.api.item.dto.UpdateItemRequest;
 import com.localia.api.item.entity.Item;
+import com.localia.api.item.exception.InvalidItemException;
 import com.localia.api.item.exception.ItemNotFoundException;
 import com.localia.api.item.mapper.ItemMapper;
 import com.localia.api.item.repository.ItemRepository;
+import com.localia.api.team.service.BusinessAccessService;
 import com.localia.api.user.entity.User;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -30,26 +26,26 @@ public class ItemService {
 
     private final ItemRepository itemRepository;
     private final CategoryRepository categoryRepository;
-    private final CatalogRepository catalogRepository;
-    private final BusinessRepository businessRepository;
+    private final BusinessAccessService accessService;
     private final ItemMapper itemMapper;
+    private final ItemOptionsUpdater optionsUpdater;
     private final ImageFileValidator imageFileValidator;
     private final ImageStorageService imageStorageService;
 
     public ItemService(
             ItemRepository itemRepository,
             CategoryRepository categoryRepository,
-            CatalogRepository catalogRepository,
-            BusinessRepository businessRepository,
+            BusinessAccessService accessService,
             ItemMapper itemMapper,
+            ItemOptionsUpdater optionsUpdater,
             ImageFileValidator imageFileValidator,
             ImageStorageService imageStorageService
     ) {
         this.itemRepository = itemRepository;
         this.categoryRepository = categoryRepository;
-        this.catalogRepository = catalogRepository;
-        this.businessRepository = businessRepository;
+        this.accessService = accessService;
         this.itemMapper = itemMapper;
+        this.optionsUpdater = optionsUpdater;
         this.imageFileValidator = imageFileValidator;
         this.imageStorageService = imageStorageService;
     }
@@ -58,13 +54,11 @@ public class ItemService {
     public ItemResponse createItem(
             User user,
             Long businessId,
-            Long catalogId,
             Long categoryId,
             CreateItemRequest request
     ) {
-        Business business = findOwnedBusinessOrThrow(user, businessId);
-        Catalog catalog = findCatalogInBusinessOrThrow(business.getId(), catalogId);
-        Category category = findCategoryInCatalogOrThrow(catalog.getId(), categoryId);
+        accessService.requireOwner(user, businessId);
+        Category category = findCategoryOrThrow(businessId, categoryId);
 
         Item item = itemMapper.toEntity(request);
         item.setCategory(category);
@@ -78,11 +72,10 @@ public class ItemService {
                 .orElse(0);
         item.setDisplayOrder(displayOrder);
 
-        if (item.getPromotionalPrice() != null
-                && item.getPromotionalPrice().compareTo(item.getPrice()) >= 0) {
-            throw new IllegalArgumentException(
-                    "El precio promocional debe ser menor que el precio normal."
-            );
+        validatePromotionalPrice(item);
+
+        if (request.optionGroups() != null) {
+            optionsUpdater.update(item, request.optionGroups());
         }
 
         Item savedItem = itemRepository.save(item);
@@ -93,14 +86,12 @@ public class ItemService {
     public List<ItemResponse> getItems(
             User user,
             Long businessId,
-            Long catalogId,
             Long categoryId
     ) {
-        Business business = findOwnedBusinessOrThrow(user, businessId);
-        Catalog catalog = findCatalogInBusinessOrThrow(business.getId(), catalogId);
-        findCategoryInCatalogOrThrow(catalog.getId(), categoryId);
+        accessService.requireMember(user, businessId);
+        findCategoryOrThrow(businessId, categoryId);
 
-        List<Item> items = itemRepository.findAllByCategoryIdAndActiveTrueOrderByDisplayOrderAsc(categoryId);
+        List<Item> items = itemRepository.findAllByCategoryIdAndActiveTrueOrderByDisplayOrderAscIdAsc(categoryId);
         return itemMapper.toResponseList(items);
     }
 
@@ -108,16 +99,11 @@ public class ItemService {
     public ItemResponse getItem(
             User user,
             Long businessId,
-            Long catalogId,
             Long categoryId,
             Long itemId
     ) {
-        Business business = findOwnedBusinessOrThrow(user, businessId);
-        Catalog catalog = findCatalogInBusinessOrThrow(business.getId(), catalogId);
-        findCategoryInCatalogOrThrow(catalog.getId(), categoryId);
-
-        Item item = itemRepository.findByIdAndCategoryId(itemId, categoryId)
-                .orElseThrow(() -> new ItemNotFoundException(itemId));
+        accessService.requireMember(user, businessId);
+        Item item = findItemOrThrow(businessId, categoryId, itemId);
 
         return itemMapper.toResponse(item);
     }
@@ -126,47 +112,37 @@ public class ItemService {
     public ItemResponse updateItem(
             User user,
             Long businessId,
-            Long catalogId,
             Long categoryId,
             Long itemId,
             UpdateItemRequest request
     ) {
-        Business business = findOwnedBusinessOrThrow(user, businessId);
-        Catalog catalog = findCatalogInBusinessOrThrow(business.getId(), catalogId);
-        findCategoryInCatalogOrThrow(catalog.getId(), categoryId);
-
-        Item item = itemRepository.findByIdAndCategoryId(itemId, categoryId)
-                .orElseThrow(() -> new ItemNotFoundException(itemId));
+        accessService.requireOwner(user, businessId);
+        Item item = findItemOrThrow(businessId, categoryId, itemId);
 
         itemMapper.updateEntityFromRequest(request, item);
         item.setUnit(request.unit());
         item.setPromotionalPrice(request.promotionalPrice());
 
-        if (item.getPromotionalPrice() != null
-                && item.getPromotionalPrice().compareTo(item.getPrice()) >= 0) {
-            throw new IllegalArgumentException(
-                    "El precio promocional debe ser menor que el precio normal."
-            );
+        validatePromotionalPrice(item);
+
+        if (request.optionGroups() != null) {
+            optionsUpdater.update(item, request.optionGroups());
         }
 
-        return itemMapper.toResponse(item);
+        // Las opciones nuevas reciben su id al guardarse.
+        return itemMapper.toResponse(itemRepository.saveAndFlush(item));
     }
 
     @Transactional
     public ItemResponse updateAvailability(
             User user,
             Long businessId,
-            Long catalogId,
             Long categoryId,
             Long itemId,
             boolean available
     ) {
-        Business business = findOwnedBusinessOrThrow(user, businessId);
-        Catalog catalog = findCatalogInBusinessOrThrow(business.getId(), catalogId);
-        findCategoryInCatalogOrThrow(catalog.getId(), categoryId);
-
-        Item item = itemRepository.findByIdAndCategoryId(itemId, categoryId)
-                .orElseThrow(() -> new ItemNotFoundException(itemId));
+        accessService.requireMember(user, businessId);
+        Item item = findItemOrThrow(businessId, categoryId, itemId);
 
         item.setAvailable(available);
 
@@ -177,17 +153,12 @@ public class ItemService {
     public ItemResponse updateFeatured(
             User user,
             Long businessId,
-            Long catalogId,
             Long categoryId,
             Long itemId,
             boolean featured
     ) {
-        Business business = findOwnedBusinessOrThrow(user, businessId);
-        Catalog catalog = findCatalogInBusinessOrThrow(business.getId(), catalogId);
-        findCategoryInCatalogOrThrow(catalog.getId(), categoryId);
-
-        Item item = itemRepository.findByIdAndCategoryId(itemId, categoryId)
-                .orElseThrow(() -> new ItemNotFoundException(itemId));
+        accessService.requireOwner(user, businessId);
+        Item item = findItemOrThrow(businessId, categoryId, itemId);
 
         item.setFeatured(featured);
 
@@ -198,16 +169,11 @@ public class ItemService {
     public void deleteItem(
             User user,
             Long businessId,
-            Long catalogId,
             Long categoryId,
             Long itemId
     ) {
-        Business business = findOwnedBusinessOrThrow(user, businessId);
-        Catalog catalog = findCatalogInBusinessOrThrow(business.getId(), catalogId);
-        findCategoryInCatalogOrThrow(catalog.getId(), categoryId);
-
-        Item item = itemRepository.findByIdAndCategoryId(itemId, categoryId)
-                .orElseThrow(() -> new ItemNotFoundException(itemId));
+        accessService.requireOwner(user, businessId);
+        Item item = findItemOrThrow(businessId, categoryId, itemId);
 
         item.setActive(false);
     }
@@ -216,17 +182,12 @@ public class ItemService {
     public ItemResponse updateImage(
             User user,
             Long businessId,
-            Long catalogId,
             Long categoryId,
             Long itemId,
             MultipartFile file
     ) {
-        Business business = findOwnedBusinessOrThrow(user, businessId);
-        Catalog catalog = findCatalogInBusinessOrThrow(business.getId(), catalogId);
-        findCategoryInCatalogOrThrow(catalog.getId(), categoryId);
-
-        Item item = itemRepository.findByIdAndCategoryId(itemId, categoryId)
-                .orElseThrow(() -> new ItemNotFoundException(itemId));
+        accessService.requireOwner(user, businessId);
+        Item item = findItemOrThrow(businessId, categoryId, itemId);
 
         imageFileValidator.validate(file);
 
@@ -240,18 +201,22 @@ public class ItemService {
         return itemMapper.toResponse(item);
     }
 
-    private Business findOwnedBusinessOrThrow(User user, Long businessId) {
-        return businessRepository.findByIdAndOwnerId(businessId, user.getId())
-                .orElseThrow(() -> new BusinessNotFoundException(businessId));
-    }
-
-    private Catalog findCatalogInBusinessOrThrow(Long businessId, Long catalogId) {
-        return catalogRepository.findByIdAndBusinessId(catalogId, businessId)
-                .orElseThrow(() -> new CatalogNotFoundException(catalogId));
-    }
-
-    private Category findCategoryInCatalogOrThrow(Long catalogId, Long categoryId) {
-        return categoryRepository.findByIdAndCatalogId(categoryId, catalogId)
+    private Category findCategoryOrThrow(Long businessId, Long categoryId) {
+        return categoryRepository.findByIdAndBusinessIdAndActiveTrue(categoryId, businessId)
                 .orElseThrow(() -> new CategoryNotFoundException(categoryId));
+    }
+
+    private Item findItemOrThrow(Long businessId, Long categoryId, Long itemId) {
+        findCategoryOrThrow(businessId, categoryId);
+
+        return itemRepository.findByIdAndCategoryIdAndActiveTrue(itemId, categoryId)
+                .orElseThrow(() -> new ItemNotFoundException(itemId));
+    }
+
+    private void validatePromotionalPrice(Item item) {
+        if (item.getPromotionalPrice() != null
+                && item.getPromotionalPrice().compareTo(item.getPrice()) >= 0) {
+            throw new InvalidItemException("El precio promocional debe ser menor que el precio normal.");
+        }
     }
 }

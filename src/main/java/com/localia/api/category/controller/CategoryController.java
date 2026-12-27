@@ -9,6 +9,7 @@ import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -20,7 +21,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 
 @RestController
-@RequestMapping("/api/businesses/{businessId}/catalogs/{catalogId}/categories")
+@RequestMapping("/api/businesses/{businessId}/categories")
 public class CategoryController {
 
     private final CategoryService categoryService;
@@ -33,43 +34,49 @@ public class CategoryController {
     public ResponseEntity<CategoryResponse> createCategory(
             @AuthenticationPrincipal User user,
             @PathVariable Long businessId,
-            @PathVariable Long catalogId,
             @Valid @RequestBody CreateCategoryRequest request
     ) {
         return ResponseEntity
                 .status(HttpStatus.CREATED)
-                .body(categoryService.createCategory(user, businessId, catalogId, request));
+                .body(categoryService.createCategory(user, businessId, request));
     }
 
     @GetMapping
     public ResponseEntity<List<CategoryResponse>> getCategories(
             @AuthenticationPrincipal User user,
-            @PathVariable Long businessId,
-            @PathVariable Long catalogId
+            @PathVariable Long businessId
     ) {
-        return ResponseEntity.ok(categoryService.getCategories(user, businessId, catalogId));
+        return ResponseEntity.ok(categoryService.getCategories(user, businessId));
     }
 
     @GetMapping("/{categoryId}")
     public ResponseEntity<CategoryResponse> getCategory(
             @AuthenticationPrincipal User user,
             @PathVariable Long businessId,
-            @PathVariable Long catalogId,
             @PathVariable Long categoryId
     ) {
-        return ResponseEntity.ok(categoryService.getCategory(user, businessId, catalogId, categoryId));
+        return ResponseEntity.ok(categoryService.getCategory(user, businessId, categoryId));
     }
 
     @PutMapping("/{categoryId}")
     public ResponseEntity<CategoryResponse> updateCategory(
             @AuthenticationPrincipal User user,
             @PathVariable Long businessId,
-            @PathVariable Long catalogId,
             @PathVariable Long categoryId,
             @Valid @RequestBody UpdateCategoryRequest request
     ) {
         return ResponseEntity.ok(
-                categoryService.updateCategory(user, businessId, catalogId, categoryId, request)
+                categoryService.updateCategory(user, businessId, categoryId, request)
         );
+    }
+
+    @DeleteMapping("/{categoryId}")
+    public ResponseEntity<Void> deleteCategory(
+            @AuthenticationPrincipal User user,
+            @PathVariable Long businessId,
+            @PathVariable Long categoryId
+    ) {
+        categoryService.deleteCategory(user, businessId, categoryId);
+        return ResponseEntity.noContent().build();
     }
 }
